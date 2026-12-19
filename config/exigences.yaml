@@ -1,0 +1,48 @@
+# ===========================================================================
+# EXIGENCES MISSION : ce que le système doit démontrer
+# Seuils FICTIFS, à remplacer par le besoin utilisateur réel.
+#
+# Champs :
+#   metrique  : grandeur calculée par le simulateur (voir verification.py)
+#   sens      : "<=" ou ">="
+#   confiance : niveau de confiance exigé pour conclure
+#   methode   : bootstrap (moyenne sur les tirages) ou clopper_pearson (proportion)
+# ===========================================================================
+
+- id: MIS-001
+  libelle: Revisite moyenne sur la zone
+  metrique: revisite_moyenne_h
+  sens: "<="
+  seuil: 3.0
+  unite: h
+  confiance: 0.95
+  methode: bootstrap
+  hypotheses: [H-011]
+
+- id: MIS-002
+  libelle: Navire vu dans le délai utile après un instant quelconque
+  metrique: taux_acces_delai
+  sens: ">="
+  seuil: 0.95
+  unite: ""
+  confiance: 0.95
+  methode: clopper_pearson
+  hypotheses: [H-012]
+
+- id: MIS-003
+  libelle: Trou de couverture maximal (95e centile sur la zone)
+  metrique: trou_max_p95_h
+  sens: "<="
+  seuil: 4.0
+  unite: h
+  confiance: 0.95
+  methode: bootstrap
+
+- id: MIS-004
+  libelle: Temps de réponse moyen
+  metrique: temps_reponse_moyen_h
+  sens: "<="
+  seuil: 1.75
+  unite: h
+  confiance: 0.95
+  methode: bootstrap

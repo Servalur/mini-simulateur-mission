@@ -1,0 +1,26 @@
+{
+  "type": "FeatureCollection",
+  "name": "zone_fictive_atlantique",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "nom": "Zone fictive - Atlantique tropical",
+        "remarque": "Polygone inventé, entièrement en haute mer. Coordonnées en [longitude, latitude]."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-34.0, 2.0],
+            [-27.0, 1.0],
+            [-24.0, 6.0],
+            [-28.0, 10.0],
+            [-34.0, 8.0],
+            [-34.0, 2.0]
+          ]
+        ]
+      }
+    }
+  ]
+}

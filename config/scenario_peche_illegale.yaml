@@ -1,0 +1,36 @@
+# ===========================================================================
+# SCÉNARIO : ce que l'utilisateur veut surveiller (le besoin, pas le système)
+# Toutes les valeurs sont FICTIVES. Chaque choix renvoie au registre des hypothèses.
+# ===========================================================================
+
+nom: peche_illegale_zone_fictive
+version: "0.1"
+description: >
+  Surveillance d'une zone maritime fictive pour repérer des navires de pêche
+  susceptibles d'opérer illégalement. Cas d'usage : un navire présent à un
+  instant quelconque doit être vu par le système dans un délai donné.
+
+zone:
+  # Chemin relatif à ce fichier
+  fichier: zones/zone_fictive_atlantique.geojson
+
+navires:
+  # Nombre de navires présents dans la zone : tiré uniformément dans [min, max] à chaque tirage
+  nombre: [30, 60]
+
+periode:
+  # La date de début est tirée au hasard dans cet intervalle à chaque tirage.
+  # Elle fixe l'orientation de la Terre au départ, donc la géométrie des passages :
+  # sans ce tirage, la revisite dépendrait d'un seul calage arbitraire.
+  debut_entre: ["2027-01-01T00:00:00Z", "2027-12-31T00:00:00Z"]
+  duree_h: 168          # fenêtre simulée : une semaine
+
+cas_usage:
+  delai_acces_h: 3      # délai utile pour l'utilisateur : le navire doit être vu dans ce délai
+
+simulation:
+  n_tirages: 200        # nombre de tirages Monte Carlo
+  pas_s: 30             # pas de temps (s) : un passage à 500 km dure quelques minutes
+  graine: 20261219      # graine aléatoire : rend toute l'étude reproductible à l'identique
+
+hypotheses: [H-010, H-011, H-012]

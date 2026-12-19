@@ -1,0 +1,37 @@
+# ---------------------------------------------------------------------------
+# Configuration du paquet Python « simu_mission »
+# Installation en mode développement :  pip install -e ".[dev]"
+# ---------------------------------------------------------------------------
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "simu-mission"
+version = "0.1.0"
+description = "Mini simulateur de performance mission : couverture, revisite, Monte Carlo et vérification des exigences"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",      # calcul vectorisé (orbites, visibilité)
+    "scipy>=1.10",      # loi bêta pour les intervalles de Clopper-Pearson
+    "shapely>=2.0",     # géométrie de la zone d'intérêt (point dans polygone)
+    "pyyaml>=6.0",      # lecture des fichiers de configuration
+    "matplotlib>=3.7",  # figures du rapport
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+# Permet de lancer le simulateur avec la commande « simu-mission » après installation
+simu-mission = "simu_mission.cli:main"
+simu-mission-comparer = "simu_mission.comparer:main"   # étude de compromis entre architectures
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]   # les tests tournent même sans installer le paquet

@@ -1,0 +1,36 @@
+# ===========================================================================
+# REGISTRE DES HYPOTHÈSES
+# Chaque hypothèse citée dans le scénario, le système ou les exigences doit
+# figurer ici (contrôle de traçabilité automatique dans le rapport).
+# statut : accepté | à confirmer
+# ===========================================================================
+
+- id: H-001
+  enonce: Orbites circulaires propagées avec la seule dérive séculaire due à J2 (ni traînée, ni harmoniques supérieures)
+  source: Choix de modélisation
+  statut: accepté
+
+- id: H-002
+  enonce: Réception RF possible au-dessus de 10° d'élévation
+  source: Estimation, à confirmer avec l'équipe charge utile
+  statut: à confirmer
+
+- id: H-003
+  enonce: Champ de l'antenne de 50° de demi-angle autour du nadir
+  source: Simplification de la version 0.1
+  statut: à confirmer
+
+- id: H-010
+  enonce: Navires immobiles pendant la fenêtre simulée (effet négligeable sur la revisite)
+  source: Simplification de la version 0.1
+  statut: accepté
+
+- id: H-011
+  enonce: Navires répartis uniformément en surface dans la zone
+  source: Hypothèse par défaut, à remplacer par des densités de trafic
+  statut: à confirmer
+
+- id: H-012
+  enonce: Un délai de 3 h entre la présence du navire et sa détection reste utile à l'utilisateur
+  source: Hypothèse CONOPS
+  statut: à confirmer

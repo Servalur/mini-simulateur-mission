@@ -1,0 +1,11 @@
+# Résultats générés : ils se reproduisent à l'identique à partir de la configuration et de la graine
+resultats/
+
+# Fichiers Python temporaires
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+
+# Environnement virtuel
+.venv/

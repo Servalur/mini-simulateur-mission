@@ -1,0 +1,24 @@
+# ===========================================================================
+# SYSTÈME ÉVALUÉ : la constellation et le capteur (la solution, pas le besoin)
+# Séparer besoin et système permet de comparer plusieurs architectures
+# face au même scénario et aux mêmes exigences.
+# Toutes les valeurs sont FICTIVES.
+# ===========================================================================
+
+nom: walker_6_3_1_520km
+
+constellation:
+  type: walker
+  altitude_km: 520
+  inclinaison_deg: heliosynchrone   # calculée automatiquement, ou valeur numérique en degrés
+  nombre_satellites: 6              # t : nombre total de satellites
+  nombre_plans: 3                   # p : nombre de plans orbitaux
+  phasage: 1                        # f : décalage entre plans (0 <= f < p)
+  etalement_raan_deg: 360           # 360 : Walker delta ; 180 : Walker étoile
+  raan_origine_deg: 0               # orientation du premier plan
+
+capteur:
+  masque_elevation_deg: 10          # élévation minimale du satellite vue depuis le navire
+  demi_angle_champ_deg: 50          # champ de l'antenne autour du nadir (null = non limitant)
+
+hypotheses: [H-001, H-002, H-003]

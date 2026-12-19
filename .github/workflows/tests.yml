@@ -1,0 +1,41 @@
+# ---------------------------------------------------------------------------
+# Intégration continue : à chaque envoi sur GitHub, les tests tournent
+# automatiquement sur deux versions de Python, puis une étude courte est lancée
+# pour vérifier que la chaîne complète fonctionne de bout en bout.
+# Le résultat s'affiche dans l'onglet « Actions » et dans le badge du README.
+# ---------------------------------------------------------------------------
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Installer le simulateur et les outils de test
+        run: pip install -e ".[dev]"
+
+      - name: Lancer les tests unitaires
+        run: pytest -q
+
+      - name: Étude courte de bout en bout (5 tirages)
+        run: |
+          python -m simu_mission \
+            --scenario config/scenario_peche_illegale.yaml \
+            --systeme config/systeme_etoile_12_4.yaml \
+            --exigences config/exigences.yaml \
+            --hypotheses config/hypotheses.yaml \
+            --sortie resultats/ci --tirages 5
