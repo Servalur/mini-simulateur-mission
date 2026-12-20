@@ -1,0 +1,334 @@
+/* ===========================================================================
+   Présentation de l'interface du simulateur.
+
+   Principe : une couleur par signification, définie une seule fois ci-dessous.
+   - encre, papier, océan, terre : le fond de carte et le texte ;
+   - conforme, non conforme, indéterminé : les trois états d'un verdict ;
+   - vu, vu récemment, ancien : l'âge de l'information sur un navire ;
+   - les plans orbitaux reçoivent des teintes bleu-violet (calculées dans app.js),
+     choisies pour ne jamais se confondre avec les couleurs de verdict.
+   =========================================================================== */
+
+:root {
+  /* Fond et texte */
+  --encre: #18293a;            /* texte, traits, seuils */
+  --encre-douce: #4d5d6c;      /* textes secondaires */
+  --papier: #eef2f4;           /* fond de page */
+  --surface: #ffffff;          /* panneaux */
+  --filet: #d3dbe1;            /* séparations */
+  --ocean: #d6e2ea;
+  --terre: #c9cbc2;
+
+  /* Verdicts */
+  --conforme: #1e7a4d;
+  --non-conforme: #b42318;
+  --indetermine: #a35c00;
+  --conforme-clair: #e3f1e9;   /* côté acceptable d'une jauge */
+
+  /* Âge de l'information sur un navire (spécification : vert vif, vert clair, gris) */
+  --vu: #12b85a;
+  --vu-recent: #9ed9b3;
+  --ancien: #9aa4ac;
+
+  /* Typographie : une seule famille, chiffres de même largeur pour les valeurs */
+  --police: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
+  --taille-base: 1rem;
+  --taille-petite: 0.875rem;
+  --taille-titre: 1.375rem;
+
+  --rayon: 6px;                /* arrondi des panneaux ; les jauges restent nettes */
+  --espace: 1rem;
+}
+
+* { box-sizing: border-box; }
+
+/* Un élément marqué « hidden » reste caché même si une règle lui donne un display (grid, flex…) */
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  font-family: var(--police);
+  font-size: var(--taille-base);
+  line-height: 1.45;
+  color: var(--encre);
+  background: var(--papier);
+  font-variant-numeric: tabular-nums;
+}
+
+h1, h2 { line-height: 1.2; margin: 0; }
+h1 { font-size: var(--taille-titre); font-weight: 700; }
+h2 { font-size: 1.0625rem; font-weight: 700; margin-bottom: 0.75rem; }
+
+/* Focus clavier toujours visible */
+:focus-visible { outline: 3px solid #2e6fd1; outline-offset: 2px; }
+
+/* --------------------------------------------------------------------------
+   En-tête et onglets
+   -------------------------------------------------------------------------- */
+.entete {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--espace);
+  flex-wrap: wrap;
+  padding: 1rem 1.25rem 0.5rem;
+}
+.sous-titre { margin: 0.25rem 0 0; color: var(--encre-douce); }
+.mention { margin: 0; font-size: var(--taille-petite); color: var(--encre-douce); max-width: 32rem; }
+
+.onglets {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0 1.25rem;
+  border-bottom: 1px solid var(--filet);
+  overflow-x: auto;
+}
+.onglets button {
+  font: inherit;
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  padding: 0.6rem 0.75rem;
+  color: var(--encre-douce);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.onglets button[aria-selected="true"] { color: var(--encre); border-bottom-color: var(--encre); font-weight: 600; }
+
+/* --------------------------------------------------------------------------
+   Disposition de la vue principale : paramètres | carte | verdicts
+   -------------------------------------------------------------------------- */
+.vue-carte {
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr) 19rem;
+  grid-template-areas: "parametres centre verdicts";
+  gap: var(--espace);
+  padding: var(--espace) 1.25rem 1.5rem;
+  align-items: start;
+}
+.panneau {
+  background: var(--surface);
+  border: 1px solid var(--filet);
+  border-radius: var(--rayon);
+  padding: 1rem;
+}
+/* Chaque bloc est placé par son nom de zone : la disposition change selon la largeur d'écran */
+.parametres { grid-area: parametres; }
+.centre { grid-area: centre; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+.verdicts { grid-area: verdicts; }
+
+/* --------------------------------------------------------------------------
+   Formulaire des paramètres
+   -------------------------------------------------------------------------- */
+.champ { margin: 0 0 0.9rem; border: none; padding: 0; }
+.champ label, .champ legend { display: flex; justify-content: space-between; gap: 0.5rem; font-weight: 600; font-size: var(--taille-petite); }
+.champ legend { margin-bottom: 0.35rem; }
+.champ output { font-weight: 400; color: var(--encre); }
+.champ select, .champ input[type="range"] { width: 100%; }
+.champ select {
+  font: inherit;
+  font-size: var(--taille-petite);
+  padding: 0.35rem 0.4rem;
+  margin-top: 0.25rem;
+  border: 1px solid var(--filet);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--encre);
+}
+.champ.en-ligne { display: flex; align-items: center; gap: 0.5rem; margin: 0; }
+.champ.en-ligne select { width: auto; margin: 0; }
+input[type="range"] { accent-color: var(--encre); margin: 0.35rem 0 0; }
+label.case { justify-content: flex-start; font-weight: 400; margin-top: 0.3rem; cursor: pointer; }
+
+/* Choix du motif : deux options côte à côte */
+.bascule { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--filet); border-radius: 4px; overflow: hidden; }
+.bascule label { justify-content: center; font-weight: 400; padding: 0.4rem 0.3rem; cursor: pointer; text-align: center; }
+.bascule input { position: absolute; opacity: 0; pointer-events: none; }
+.bascule label:has(input:checked) { background: var(--encre); color: var(--surface); font-weight: 600; }
+.bascule label:has(input:focus-visible) { outline: 3px solid #2e6fd1; outline-offset: -3px; }
+
+.aide { margin: 0.25rem 0 0; font-size: var(--taille-petite); color: var(--encre-douce); }
+.etat { min-height: 1.4em; margin: 0.5rem 0 0; font-size: var(--taille-petite); }
+.etat.erreur { color: var(--non-conforme); }
+
+.bouton-principal {
+  width: 100%;
+  font: inherit;
+  font-weight: 700;
+  padding: 0.65rem;
+  border: none;
+  border-radius: 4px;
+  background: var(--encre);
+  color: var(--surface);
+  cursor: pointer;
+}
+.bouton-principal:disabled { opacity: 0.55; cursor: progress; }
+
+/* --------------------------------------------------------------------------
+   Carte
+   -------------------------------------------------------------------------- */
+.carte { position: relative; margin: 0; }
+#svg-carte {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--ocean);
+  border-radius: var(--rayon);
+  border: 1px solid var(--filet);
+  touch-action: none;               /* le glisser du doigt déplace la carte, pas la page */
+}
+.terre { fill: var(--terre); }
+.graticule { fill: none; stroke: #ffffff; stroke-opacity: 0.6; }
+.zone { fill: none; stroke: var(--encre); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.trace { fill: none; stroke-width: 1.6; stroke-linecap: round; }
+.empreinte { stroke-width: 1.2; fill-opacity: 0.14; }
+.satellite { stroke: var(--surface); stroke-width: 1.5; }
+.navire { stroke: var(--encre); stroke-width: 0.8; }
+.navire.jamais-vu { fill: var(--surface); stroke: var(--ancien); }
+/* Les traits gardent leur épaisseur quel que soit le zoom */
+#svg-carte path, #svg-carte circle { vector-effect: non-scaling-stroke; }
+
+.commandes-carte { position: absolute; top: 0.5rem; right: 0.5rem; display: flex; gap: 0.25rem; }
+.commandes-carte button, .bouton-lecture {
+  font: inherit;
+  font-size: var(--taille-petite);
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--filet);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--encre);
+  cursor: pointer;
+}
+
+/* Légendes : pastilles de couleur suivies d'un texte court */
+.legende { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin: 0.4rem 0 0; font-size: var(--taille-petite); color: var(--encre-douce); }
+.legende span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.pastille { width: 0.75rem; height: 0.75rem; border-radius: 50%; display: inline-block; border: 1px solid var(--encre); }
+.pastille.trait { width: 1.1rem; height: 0; border-radius: 0; border-width: 2px 0 0; }
+.pastille.pointilles { width: 1.1rem; height: 0; border-radius: 0; border-width: 2px 0 0; border-style: dashed; }
+.pastille.hachures { border-radius: 2px; background: repeating-linear-gradient(135deg, var(--encre) 0 2px, transparent 2px 5px); }
+
+/* --------------------------------------------------------------------------
+   Lecture de l'animation et chronogramme
+   -------------------------------------------------------------------------- */
+.lecture { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.5rem 0.75rem; }
+#curseur-temps { width: 100%; min-width: 0; margin: 0; }
+.bouton-lecture { min-width: 5.5rem; font-weight: 600; }
+.lecture select { font: inherit; font-size: var(--taille-petite); padding: 0.3rem; border: 1px solid var(--filet); border-radius: 4px; background: var(--surface); color: var(--encre); }
+.horloge { grid-column: 1 / -1; margin: 0; font-size: var(--taille-petite); color: var(--encre-douce); }
+
+.chronogramme { margin: 0; }
+#svg-chrono { display: block; width: 100%; height: 76px; cursor: pointer; touch-action: none; }
+.chrono-fond { fill: var(--surface); stroke: var(--filet); }
+.chrono-vu { fill: var(--vu); }
+.chrono-trou { fill: url(#hachures); stroke: var(--encre); stroke-width: 1; }
+.chrono-texte { font-size: 12px; fill: var(--encre-douce); }
+.chrono-curseur { stroke: var(--encre); stroke-width: 2; }
+.axe text { font-family: var(--police); font-size: 11px; fill: var(--encre-douce); }
+.axe path, .axe line { stroke: var(--filet); }
+
+/* --------------------------------------------------------------------------
+   Verdicts : une jauge par exigence
+   La jauge montre l'intervalle de confiance face au seuil ; le côté acceptable
+   du seuil est teinté. C'est la règle de décision à trois états rendue visible.
+   -------------------------------------------------------------------------- */
+.liste-verdicts { list-style: none; margin: 0.75rem 0 0; padding: 0; display: flex; flex-direction: column; }
+.verdict { padding: 0.75rem 0 0.8rem 0.75rem; border-left: 4px solid var(--filet); border-top: 1px solid var(--filet); }
+.verdict:first-child { border-top: none; }
+.verdict.conforme { border-left-color: var(--conforme); }
+.verdict.non-conforme { border-left-color: var(--non-conforme); }
+.verdict.indetermine { border-left-color: var(--indetermine); }
+.verdict-titre { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+.verdict-id { font-weight: 700; }
+.verdict-statut { font-weight: 700; font-size: var(--taille-petite); }
+.conforme .verdict-statut { color: var(--conforme); }
+.non-conforme .verdict-statut { color: var(--non-conforme); }
+.indetermine .verdict-statut { color: var(--indetermine); }
+.verdict-libelle { margin: 0.1rem 0 0.35rem; font-size: var(--taille-petite); color: var(--encre-douce); }
+.verdict-valeur { font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
+.verdict-valeur small { font-size: var(--taille-petite); font-weight: 400; color: var(--encre-douce); }
+.verdict-details { margin: 0.25rem 0 0; font-size: var(--taille-petite); color: var(--encre-douce); }
+.verdict-ecart { margin: 0.15rem 0 0; font-size: var(--taille-petite); }
+.jauge { display: block; width: 100%; height: 40px; margin-top: 0.35rem; overflow: visible; }
+.jauge-acceptable { fill: var(--conforme-clair); }
+.jauge-axe { stroke: var(--filet); stroke-width: 1; }
+.jauge-seuil { stroke: var(--encre); stroke-width: 2; }
+.jauge-texte { font-family: var(--police); font-size: 11px; fill: var(--encre-douce); }
+.regle { margin-top: 0.75rem; }
+
+/* Verdicts en attente pendant un calcul */
+.verdicts.en-calcul .liste-verdicts { opacity: 0.45; }
+
+/* --------------------------------------------------------------------------
+   Onglets secondaires
+   -------------------------------------------------------------------------- */
+.vue-texte { padding: 1.25rem; max-width: 72rem; }
+.entete-vue { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+.entete-vue h2 { margin: 0; }
+.graphiques { display: grid; grid-template-columns: 3fr 2fr; gap: 1.25rem; margin-top: 1rem; }
+.graphiques figure { margin: 0; background: var(--surface); border: 1px solid var(--filet); border-radius: var(--rayon); padding: 0.75rem; }
+.graphiques svg { display: block; width: 100%; height: 300px; }
+.graphiques figcaption { font-size: var(--taille-petite); color: var(--encre-douce); margin-top: 0.4rem; }
+.bande { fill: var(--encre); fill-opacity: 0.12; }
+.courbe { fill: none; stroke: var(--encre); stroke-width: 2; }
+.seuil { stroke: var(--encre); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.barre { fill: var(--encre-douce); }
+
+.defilement { overflow-x: auto; }
+.tableau { border-collapse: collapse; width: 100%; background: var(--surface); font-size: var(--taille-petite); }
+.tableau th, .tableau td { text-align: left; padding: 0.55rem 0.7rem; border-bottom: 1px solid var(--filet); vertical-align: top; }
+.tableau th { font-weight: 700; background: var(--papier); }
+.tableau td.nombre { text-align: right; white-space: nowrap; }
+#tableau-hypotheses td:last-child { white-space: nowrap; }   /* « à confirmer » sur une ligne */
+.tableau .conforme { color: var(--conforme); font-weight: 700; }
+.tableau .non-conforme { color: var(--non-conforme); font-weight: 700; }
+.tableau .indetermine { color: var(--indetermine); font-weight: 700; }
+.tableau tr.a-confirmer td:last-child { color: var(--indetermine); font-weight: 700; }
+.tableau tr.a-confirmer td:first-child { box-shadow: inset 4px 0 0 var(--indetermine); }
+.tableau tr.courante td { background: #f6f8f9; }
+
+/* --------------------------------------------------------------------------
+   Écrans moyens : verdicts sous la carte
+   -------------------------------------------------------------------------- */
+@media (max-width: 1180px) {
+  /* Les verdicts passent sous le chronogramme, à côté du panneau des paramètres */
+  .vue-carte {
+    grid-template-columns: 16rem minmax(0, 1fr);
+    grid-template-areas: "parametres centre" "parametres verdicts";
+  }
+  .parametres { grid-row: 1 / span 2; }
+  .liste-verdicts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.25rem; }
+  .verdict:nth-child(-n + 2) { border-top: none; }
+}
+
+/* --------------------------------------------------------------------------
+   Téléphone : carte d'abord, puis chronogramme, verdicts et paramètres
+   -------------------------------------------------------------------------- */
+@media (max-width: 760px) {
+  .entete { padding: 0.75rem 1rem 0.4rem; }
+  .onglets { padding: 0 0.5rem; }
+  .vue-carte {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "centre" "verdicts" "parametres";
+    padding: 0.75rem;
+    gap: 0.75rem;
+  }
+  .parametres { grid-row: auto; }
+  /* Lecture : bouton et vitesse sur une ligne, curseur de temps pleine largeur dessous */
+  .lecture { grid-template-columns: auto auto; justify-content: space-between; }
+  #curseur-temps { grid-column: 1 / -1; grid-row: 2; }
+  .sous-titre { font-size: var(--taille-petite); }
+  #svg-carte { aspect-ratio: 4 / 3; }
+  /* Une exigence par ligne : deux colonnes seraient trop serrées sur un téléphone */
+  .liste-verdicts { grid-template-columns: minmax(0, 1fr); }
+  .verdict:nth-child(2) { border-top: 1px solid var(--filet); }
+  .verdict { padding-left: 0.5rem; }
+  .verdict-valeur { font-size: 1.25rem; }
+  .graphiques { grid-template-columns: 1fr; }
+  .vue-texte { padding: 0.75rem; }
+}
+
+/* Mouvement réduit : aucune animation automatique (voir app.js) */
+@media (prefers-reduced-motion: reduce) {
+  * { scroll-behavior: auto !important; }
+}

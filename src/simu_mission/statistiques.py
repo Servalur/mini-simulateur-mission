@@ -74,3 +74,68 @@ def bornes_bootstrap(
     borne_inf = float(np.quantile(moyennes, 1.0 - confiance))
     borne_sup = float(np.quantile(moyennes, confiance))
     return estimation, borne_inf, borne_sup
+
+
+# ---------------------------------------------------------------------------
+# Convergence : comment l'estimation et l'intervalle évoluent avec le nombre de tirages
+# ---------------------------------------------------------------------------
+def convergence_bootstrap(
+    valeurs: np.ndarray,
+    confiance: float,
+    n_reechantillons: int,
+    rng: np.random.Generator,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Moyenne et bornes bootstrap calculées sur les n premiers tirages, pour n = 1 … N.
+
+    Montre pourquoi on fait « assez » de tirages : l'intervalle se resserre puis
+    l'estimation se stabilise. Avec un seul tirage, le bootstrap n'a pas de sens :
+    les bornes valent NaN.
+
+    Paramètres
+    ----------
+    valeurs : une valeur par tirage, tableau (N,)
+    confiance : niveau de confiance des bornes unilatérales
+    n_reechantillons : rééchantillonnages par point (moins que pour le verdict,
+        car la courbe a N points ; le coût total croît comme N²)
+    rng : générateur aléatoire (fixé pour la reproductibilité)
+
+    Retourne
+    --------
+    (estimations, bornes_inf, bornes_sup) : trois tableaux (N,).
+    """
+    valeurs = np.asarray(valeurs, dtype=float)
+    total = valeurs.size
+    estimations = np.cumsum(valeurs) / np.arange(1, total + 1)   # moyenne des n premiers
+    bornes_inf = np.full(total, np.nan)
+    bornes_sup = np.full(total, np.nan)
+    for n in range(2, total + 1):
+        indices = rng.integers(0, n, size=(n_reechantillons, n))
+        moyennes = valeurs[:n][indices].mean(axis=1)
+        bornes_inf[n - 1] = np.quantile(moyennes, 1.0 - confiance)
+        bornes_sup[n - 1] = np.quantile(moyennes, confiance)
+    return estimations, bornes_inf, bornes_sup
+
+
+def convergence_clopper_pearson(
+    succes_par_tirage: np.ndarray,
+    essais_par_tirage: np.ndarray,
+    confiance: float,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Proportion et bornes de Clopper-Pearson cumulées après 1, 2, … N tirages.
+
+    Paramètres
+    ----------
+    succes_par_tirage : nombre de navires vus dans le délai, par tirage (N,)
+    essais_par_tirage : nombre de navires, par tirage (N,)
+    confiance : niveau de confiance des bornes unilatérales
+
+    Retourne
+    --------
+    (estimations, bornes_inf, bornes_sup) : trois tableaux (N,).
+    """
+    succes = np.cumsum(np.asarray(succes_par_tirage, dtype=int))
+    essais = np.cumsum(np.asarray(essais_par_tirage, dtype=int))
+    bornes = [bornes_clopper_pearson(int(s), int(e), confiance) for s, e in zip(succes, essais)]
+    bornes_inf = np.array([b[0] for b in bornes])
+    bornes_sup = np.array([b[1] for b in bornes])
+    return succes / essais, bornes_inf, bornes_sup

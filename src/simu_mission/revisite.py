@@ -99,3 +99,34 @@ def acces_dans_delai(visible: np.ndarray, pas_s: float, delai_h: float, rng: np.
         raise ValueError("Le délai doit être plus court que la fenêtre simulée.")
     depart = int(rng.integers(0, visible.size - pas_delai))
     return bool(visible[depart : depart + pas_delai + 1].any())
+
+
+def trou_maximal(visible: np.ndarray) -> tuple[int, int]:
+    """Position du plus long trou de couverture dans une série de visibilité.
+
+    Sert au chronogramme de l'interface, qui met ce trou en évidence. Les trous en bord
+    de fenêtre comptent (tronqués, comme dans metriques_point). Contrairement à
+    metriques_point, aucune convention pessimiste n'est appliquée : avec un seul accès,
+    on renvoie vraiment le plus long des deux trous de bord.
+
+    Paramètres
+    ----------
+    visible : série booléenne de visibilité (T,)
+
+    Retourne
+    --------
+    (debut, fin) : indices de début (inclus) et de fin (exclue) du plus long trou.
+    (0, 0) si la série est visible partout ; (0, T) si elle n'est jamais visible.
+    En cas d'égalité, le premier trou est retenu.
+    """
+    longueur = visible.size
+    debuts, fins = extraire_acces(visible)
+    # Les trous commencent à la fin d'un accès (ou au début de la fenêtre)
+    # et se terminent au début de l'accès suivant (ou à la fin de la fenêtre).
+    debuts_trous = np.concatenate(([0], fins))
+    fins_trous = np.concatenate((debuts, [longueur]))
+    durees = fins_trous - debuts_trous
+    if durees.max() <= 0:
+        return 0, 0                                 # aucun trou : visible tout le temps
+    plus_long = int(np.argmax(durees))              # argmax rend le premier en cas d'égalité
+    return int(debuts_trous[plus_long]), int(fins_trous[plus_long])

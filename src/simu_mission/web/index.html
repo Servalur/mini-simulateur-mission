@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<!--
+  Interface du simulateur de performance mission (version 0.2).
+
+  Cette page ne fait aucun calcul de physique ni de statistique : elle affiche ce que
+  renvoie le paquet Python simu_mission, soit en direct par l'API (mode « direct »),
+  soit depuis des fichiers JSON calculés à l'avance (mode « vitrine »).
+
+  Organisation :
+    index.html : structure de la page (ce fichier)
+    style.css  : présentation (couleurs, disposition, téléphone)
+    app.js     : chargement des données, carte animée, verdicts, onglets
+-->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulateur de performance mission</title>
+  <meta name="description" content="Couverture, revisite et vérification des exigences d'une constellation de satellites. Données fictives.">
+
+  <!-- Police Atkinson Hyperlegible Next : conçue pour la lisibilité, y compris sur petit écran -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- ===================== En-tête ===================== -->
+  <header class="entete">
+    <div>
+      <h1>Simulateur de performance mission</h1>
+      <p class="sous-titre" id="sous-titre">Chargement du scénario…</p>
+    </div>
+    <p class="mention">Données fictives : zone inventée, navires tirés au hasard, constellation générique.</p>
+  </header>
+
+  <!-- ===================== Onglets ===================== -->
+  <nav class="onglets" role="tablist" aria-label="Vues">
+    <button role="tab" id="onglet-carte" aria-controls="vue-carte" aria-selected="true">Carte</button>
+    <button role="tab" id="onglet-monte-carlo" aria-controls="vue-monte-carlo" aria-selected="false" tabindex="-1">Monte Carlo</button>
+    <button role="tab" id="onglet-comparaison" aria-controls="vue-comparaison" aria-selected="false" tabindex="-1">Comparaison</button>
+    <button role="tab" id="onglet-hypotheses" aria-controls="vue-hypotheses" aria-selected="false" tabindex="-1">Hypothèses</button>
+  </nav>
+
+  <main>
+    <!-- ===================== Vue principale : carte ===================== -->
+    <section id="vue-carte" class="vue vue-carte" role="tabpanel" aria-labelledby="onglet-carte">
+
+      <!-- Paramètres de l'architecture (curseurs en mode direct, liste en mode vitrine) -->
+      <aside class="panneau parametres" aria-labelledby="titre-parametres">
+        <h2 id="titre-parametres">Architecture</h2>
+
+        <!-- Mode vitrine : choix parmi les architectures précalculées -->
+        <div id="choix-vitrine" class="champ" hidden>
+          <label for="liste-architectures">Architecture précalculée</label>
+          <select id="liste-architectures"></select>
+          <p class="aide">Version de démonstration : les résultats ont été calculés à l'avance.</p>
+        </div>
+
+        <!-- Mode direct : réglages libres -->
+        <form id="formulaire" autocomplete="off">
+          <div class="champ">
+            <label for="exemple">Partir d'un exemple</label>
+            <select id="exemple"></select>
+          </div>
+
+          <fieldset class="champ">
+            <legend>Répartition des plans</legend>
+            <div class="bascule" role="radiogroup">
+              <label><input type="radio" name="motif" value="360" checked> Walker delta (360°)</label>
+              <label><input type="radio" name="motif" value="180"> Walker étoile (180°)</label>
+            </div>
+          </fieldset>
+
+          <!-- Chaque curseur : libellé, valeur affichée, curseur. Les bornes viennent de l'API. -->
+          <div class="champ curseur">
+            <label for="plans">Plans orbitaux <output id="val-plans"></output></label>
+            <input type="range" id="plans" min="1" max="12" step="1">
+          </div>
+          <div class="champ curseur">
+            <label for="par-plan">Satellites par plan <output id="val-par-plan"></output></label>
+            <input type="range" id="par-plan" min="1" max="12" step="1">
+            <p class="aide" id="total-satellites"></p>
+          </div>
+          <div class="champ curseur">
+            <label for="phasage">Phasage f <output id="val-phasage"></output></label>
+            <input type="range" id="phasage" min="0" max="3" step="1">
+          </div>
+          <div class="champ curseur">
+            <label for="altitude">Altitude <output id="val-altitude"></output></label>
+            <input type="range" id="altitude" step="10">
+          </div>
+          <div class="champ">
+            <label class="case"><input type="checkbox" id="heliosynchrone" checked> Orbite héliosynchrone</label>
+          </div>
+          <div class="champ curseur" id="bloc-inclinaison" hidden>
+            <label for="inclinaison">Inclinaison <output id="val-inclinaison"></output></label>
+            <input type="range" id="inclinaison" step="0.5">
+          </div>
+          <div class="champ curseur">
+            <label for="masque">Masque d'élévation <output id="val-masque"></output></label>
+            <input type="range" id="masque" step="1">
+          </div>
+          <div class="champ curseur">
+            <label for="champ">Demi-angle du champ <output id="val-champ"></output></label>
+            <input type="range" id="champ" step="1">
+            <label class="case"><input type="checkbox" id="champ-illimite"> Champ non limitant</label>
+          </div>
+          <div class="champ curseur">
+            <label for="delai">Délai utile <output id="val-delai"></output></label>
+            <input type="range" id="delai" step="0.5">
+          </div>
+          <div class="champ curseur">
+            <label for="tirages">Tirages Monte Carlo <output id="val-tirages"></output></label>
+            <input type="range" id="tirages" step="1">
+            <p class="aide" id="aide-tirages"></p>
+          </div>
+
+          <button type="submit" id="lancer" class="bouton-principal">Lancer la simulation</button>
+          <p id="etat-calcul" class="etat" role="status" aria-live="polite"></p>
+        </form>
+      </aside>
+
+      <!-- Carte animée et chronogramme -->
+      <div class="centre">
+        <figure class="carte" id="carte">
+          <svg id="svg-carte" role="img" aria-label="Carte de la zone surveillée : traces au sol des satellites, empreintes et navires"></svg>
+          <div class="commandes-carte">
+            <button type="button" id="zoom-zone">Zone</button>
+            <button type="button" id="zoom-monde">Monde</button>
+          </div>
+          <figcaption class="legende" id="legende-carte"></figcaption>
+        </figure>
+
+        <div class="lecture" aria-label="Lecture de l'animation">
+          <button type="button" id="lecture" class="bouton-lecture" aria-pressed="false">Lecture</button>
+          <input type="range" id="curseur-temps" min="0" max="1440" step="1" value="0" aria-label="Instant affiché">
+          <select id="vitesse" aria-label="Vitesse de lecture">
+            <option value="1">1 min par seconde</option>
+            <option value="5" selected>5 min par seconde</option>
+            <option value="20">20 min par seconde</option>
+          </select>
+          <p class="horloge" id="horloge" aria-live="off"></p>
+        </div>
+
+        <figure class="chronogramme">
+          <svg id="svg-chrono" role="img" aria-label="Chronogramme sur 24 heures : périodes où au moins un navire est observé"></svg>
+          <figcaption class="legende" id="legende-chrono"></figcaption>
+        </figure>
+      </div>
+
+      <!-- Verdicts des exigences -->
+      <aside class="panneau verdicts" aria-labelledby="titre-verdicts">
+        <h2 id="titre-verdicts">Exigences</h2>
+        <p class="aide" id="resume-simulation">Lancez une simulation pour obtenir les verdicts.</p>
+        <ol id="liste-verdicts" class="liste-verdicts"></ol>
+        <p class="aide regle">Conforme si la borne défavorable de l'intervalle respecte le seuil ; non conforme si même la borne favorable le viole ; indéterminé sinon.</p>
+      </aside>
+    </section>
+
+    <!-- ===================== Onglet Monte Carlo ===================== -->
+    <section id="vue-monte-carlo" class="vue vue-texte" role="tabpanel" aria-labelledby="onglet-monte-carlo" hidden>
+      <div class="entete-vue">
+        <h2>Convergence de l'étude</h2>
+        <div class="champ en-ligne">
+          <label for="exigence-mc">Exigence</label>
+          <select id="exigence-mc"></select>
+        </div>
+      </div>
+      <p class="aide" id="aide-mc">Lancez une simulation depuis l'onglet Carte.</p>
+      <div class="graphiques">
+        <figure>
+          <svg id="svg-convergence" role="img" aria-label="Estimation et intervalle de confiance en fonction du nombre de tirages"></svg>
+          <figcaption>Estimation et intervalle de confiance après 1, 2, … n tirages. La ligne pointillée est le seuil.</figcaption>
+        </figure>
+        <figure>
+          <svg id="svg-histogramme" role="img" aria-label="Histogramme des valeurs par tirage"></svg>
+          <figcaption>Valeur de la métrique pour chaque tirage.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ===================== Onglet Comparaison ===================== -->
+    <section id="vue-comparaison" class="vue vue-texte" role="tabpanel" aria-labelledby="onglet-comparaison" hidden>
+      <h2>Comparaison des architectures d'exemple</h2>
+      <p class="aide" id="aide-comparaison"></p>
+      <div class="defilement">
+        <table class="tableau" id="tableau-comparaison"></table>
+      </div>
+    </section>
+
+    <!-- ===================== Onglet Hypothèses ===================== -->
+    <section id="vue-hypotheses" class="vue vue-texte" role="tabpanel" aria-labelledby="onglet-hypotheses" hidden>
+      <h2>Registre des hypothèses</h2>
+      <p class="aide">Les hypothèses à confirmer sont encore à valider avec l'utilisateur ou les équipes concernées.</p>
+      <div class="defilement">
+        <table class="tableau" id="tableau-hypotheses"></table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bibliothèques : d3 (carte, graphiques) et topojson (lecture du fond de carte) -->
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

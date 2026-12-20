@@ -40,3 +40,29 @@ def test_acces_dans_delai():
     assert not acces_dans_delai(jamais, 3600, 24, rng)
     with pytest.raises(ValueError):
         acces_dans_delai(toujours, 3600, 48, rng)
+
+
+# ---------------------------------------------------------------------------
+# Position du plus long trou (chronogramme de l'interface)
+# ---------------------------------------------------------------------------
+def test_trou_maximal_serie_de_reference():
+    """SERIE : trous [0, 2[, [4, 7[ et [8, 10[ → le plus long est [4, 7[ (3 pas)."""
+    from simu_mission.revisite import trou_maximal
+
+    assert trou_maximal(SERIE) == (4, 7)
+
+
+def test_trou_maximal_coherent_avec_metriques_point():
+    """Avec au moins deux accès, sa durée est le trou maximal de metriques_point."""
+    from simu_mission.revisite import trou_maximal
+
+    debut, fin = trou_maximal(SERIE)
+    assert (fin - debut) * 1.0 == metriques_point(SERIE, 3600.0).trou_max_h
+
+
+def test_trou_maximal_cas_limites():
+    from simu_mission.revisite import trou_maximal
+
+    assert trou_maximal(np.ones(5, dtype=bool)) == (0, 0)         # toujours visible : pas de trou
+    assert trou_maximal(np.zeros(5, dtype=bool)) == (0, 5)        # jamais visible : toute la fenêtre
+    assert trou_maximal(np.array([0, 1, 0, 0], dtype=bool)) == (2, 4)  # un seul accès : vrai trou de bord

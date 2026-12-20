@@ -15,17 +15,13 @@ from __future__ import annotations
 
 import argparse
 import time
-from dataclasses import replace
 from pathlib import Path
 
-import numpy as np
-
-from . import monte_carlo
 from .rapport import ecrire_csv_tirages, ecrire_rapport_markdown, empreinte_configuration, tracer_figure
 from .registre import charger_registre, verifier_tracabilite
-from .scenario import Scenario, charger_scenario
+from .scenario import Scenario, adapter_scenario, charger_scenario
 from .systeme import Systeme, charger_systeme
-from .verification import Exigence, Verdict, charger_exigences, evaluer
+from .verification import Exigence, Verdict, charger_exigences, verifier_architecture
 
 # Noms des fichiers produits dans le dossier de sortie
 NOMS_SORTIES = {
@@ -62,12 +58,9 @@ def executer_etude(
     # --- Simulation Monte Carlo ---
     print(f"Simulation : {scenario.n_tirages} tirages, {len(systeme.orbites)} satellites ({systeme.resume})")
     debut = time.perf_counter()
-    resultats = monte_carlo.executer(scenario, systeme)
+    # Simulation puis vérification des exigences : même fonction que l'interface web
+    resultats, verdicts = verifier_architecture(scenario, systeme, exigences, afficher_progression=True)
     print(f"Simulation terminée en {time.perf_counter() - debut:.1f} s")
-
-    # --- Vérification des exigences (bootstrap reproductible grâce à la graine) ---
-    rng_stats = np.random.default_rng(scenario.graine)
-    verdicts = [evaluer(e, resultats, rng_stats) for e in exigences]
 
     # --- Sorties ---
     dossier_sortie.mkdir(parents=True, exist_ok=True)
@@ -95,12 +88,8 @@ def ajouter_options_communes(parseur: argparse.ArgumentParser) -> None:
 
 def charger_scenario_avec_options(args: argparse.Namespace) -> Scenario:
     """Charge le scénario et applique les éventuels remplacements de la ligne de commande."""
-    scenario = charger_scenario(args.scenario)
-    if args.tirages is not None:
-        scenario = replace(scenario, n_tirages=args.tirages)
-    if args.graine is not None:
-        scenario = replace(scenario, graine=args.graine)
-    return scenario
+    # adapter_scenario garde la valeur du fichier quand l'option vaut None
+    return adapter_scenario(charger_scenario(args.scenario), n_tirages=args.tirages, graine=args.graine)
 
 
 def main(arguments: list[str] | None = None) -> int:

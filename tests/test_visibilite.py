@@ -1,6 +1,7 @@
 """Tests de la visibilité sur des géométries dont on connaît la réponse."""
 
 import numpy as np
+import pytest
 
 from simu_mission import constantes as cst
 from simu_mission.visibilite import matrice_visibilite
@@ -42,3 +43,80 @@ def test_champ_antenne_limitant():
     lat, lon = np.array([0.0]), np.array([5.0])
     assert matrice_visibilite(pos, lat, lon, masque_elevation_deg=0)[0, 0]
     assert not matrice_visibilite(pos, lat, lon, masque_elevation_deg=0, demi_angle_champ_deg=20)[0, 0]
+
+
+# ---------------------------------------------------------------------------
+# Conversion ECEF → géodésique (trace au sol)
+# ---------------------------------------------------------------------------
+def test_aller_retour_geodetique():
+    """geodetique_vers_ecef puis ecef_vers_geodetique doit redonner le point de départ."""
+    from simu_mission.visibilite import ecef_vers_geodetique, geodetique_vers_ecef
+
+    lat = np.array([0.0, 45.0, -60.0, 89.0, 12.5])
+    lon = np.array([0.0, -30.0, 120.0, 179.0, -179.5])
+    for hauteur_m in (0.0, 520e3):
+        lat2, lon2, h2 = ecef_vers_geodetique(geodetique_vers_ecef(lat, lon, hauteur_m))
+        assert np.allclose(lat2, lat, atol=1e-9)
+        assert np.allclose(lon2, lon, atol=1e-9)
+        assert np.allclose(h2, hauteur_m, atol=1e-3)   # au millimètre près
+
+
+# ---------------------------------------------------------------------------
+# Rayon de l'empreinte au sol : cas calculés à la main (R = 6 378 137 m, h = 520 km)
+# ---------------------------------------------------------------------------
+def test_rayon_empreinte_masque_calcule_a_la_main():
+    """ε = 10° : R·cos ε/(R + h) = 6 378 137 × 0,984808 / 6 898 137 = 0,910570
+    → arccos = 24,4157° → λ = 24,4157 − 10 = 14,4157°."""
+    from simu_mission.visibilite import rayon_empreinte_masque_deg
+
+    assert rayon_empreinte_masque_deg(520e3, 10.0) == pytest.approx(14.4157, abs=1e-4)
+
+
+def test_rayon_empreinte_masque_nul_donne_l_horizon():
+    """ε = 0 : λ = arccos(R/(R + h)) = arccos(0,924618) = 22,3893° (horizon géométrique)."""
+    from simu_mission.visibilite import rayon_empreinte_masque_deg
+
+    assert rayon_empreinte_masque_deg(520e3, 0.0) == pytest.approx(22.3893, abs=1e-4)
+    assert rayon_empreinte_masque_deg(520e3, 90.0) == pytest.approx(0.0, abs=1e-9)  # zénith seul
+
+
+def test_rayon_empreinte_champ_calcule_a_la_main():
+    """η = 50° : (R + h)/R · sin η = 1,081529 × 0,766044 = 0,828499
+    → arcsin = 55,9448° → λ = 55,9448 − 50 = 5,9448°."""
+    from simu_mission.visibilite import rayon_empreinte_champ_deg
+
+    assert rayon_empreinte_champ_deg(520e3, 50.0) == pytest.approx(5.9448, abs=1e-4)
+    assert rayon_empreinte_champ_deg(520e3, 0.0) == pytest.approx(0.0, abs=1e-9)    # visée au nadir
+    assert rayon_empreinte_champ_deg(520e3, None) is None                           # non limitant
+
+
+def test_rayon_empreinte_champ_au_dela_de_l_horizon():
+    """Au-delà de η = arcsin(R/(R + h)) = 67,61°, le cône déborde l'horizon : il ne limite plus."""
+    from simu_mission.visibilite import rayon_empreinte_champ_deg
+
+    assert rayon_empreinte_champ_deg(520e3, 67.0) is not None
+    assert rayon_empreinte_champ_deg(520e3, 68.0) is None
+
+
+def test_rayon_empreinte_prend_le_plus_petit():
+    """Configuration d'exemple (masque 10°, champ 50°) : c'est le champ qui limite (5,94° < 14,42°)."""
+    from simu_mission.visibilite import rayon_empreinte_deg
+
+    assert rayon_empreinte_deg(520e3, 10.0, 50.0) == pytest.approx(5.9448, abs=1e-4)
+    assert rayon_empreinte_deg(520e3, 10.0, None) == pytest.approx(14.4157, abs=1e-4)
+
+
+def test_rayon_empreinte_coherent_avec_matrice_visibilite():
+    """Un navire juste à l'intérieur du rayon est vu, juste à l'extérieur il ne l'est pas.
+
+    Le rayon suppose une Terre sphérique alors que matrice_visibilite calcule sur
+    l'ellipsoïde : on se place sur l'équateur, où les deux modèles coïncident presque,
+    et on teste à ±0,1° du bord.
+    """
+    from simu_mission.visibilite import rayon_empreinte_deg
+
+    rayon = rayon_empreinte_deg(520e3, 10.0, 50.0)
+    pos = _satellite_au_zenith_de(0.0, 0.0, altitude_m=520e3)
+    lon = np.array([rayon - 0.1, rayon + 0.1])
+    vis = matrice_visibilite(pos, np.zeros(2), lon, masque_elevation_deg=10, demi_angle_champ_deg=50)
+    assert vis[0, 0] and not vis[1, 0]

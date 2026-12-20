@@ -8,7 +8,6 @@ Si un seul caractère d'une configuration change, l'empreinte change.
 from __future__ import annotations
 
 import csv
-import hashlib
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -18,6 +17,8 @@ matplotlib.use("Agg")  # rendu sans écran (serveur, intégration continue)
 import matplotlib.pyplot as plt  # noqa: E402  (l'import doit suivre le choix du moteur de rendu)
 import shapely  # noqa: E402
 
+# empreinte_configuration vit dans empreinte.py ; réexportée ici pour cli.py et comparer.py
+from .empreinte import empreinte_configuration  # noqa: E402,F401
 from .monte_carlo import ResultatsMonteCarlo  # noqa: E402
 from .scenario import Scenario  # noqa: E402
 from .systeme import Systeme  # noqa: E402
@@ -30,15 +31,6 @@ from .verification import CONFORME, INDETERMINE, NON_CONFORME, Verdict  # noqa: 
 def nombre_fr(valeur: float, decimales: int = 2) -> str:
     """Formate un nombre à la française (virgule décimale)."""
     return f"{valeur:.{decimales}f}".replace(".", ",")
-
-
-def empreinte_configuration(chemins: list[Path]) -> str:
-    """Empreinte SHA-256 (12 premiers caractères) de l'ensemble des fichiers de configuration."""
-    condensat = hashlib.sha256()
-    for chemin in sorted(chemins):
-        condensat.update(chemin.name.encode("utf-8"))
-        condensat.update(chemin.read_bytes())
-    return condensat.hexdigest()[:12]
 
 
 # ---------------------------------------------------------------------------

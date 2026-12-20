@@ -22,7 +22,13 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7"]
+# Interface web (version 0.2) : serveur d'API et page de visualisation
+web = [
+    "fastapi>=0.110",   # API web : points d'entrée /api/... et validation des paramètres
+    "uvicorn>=0.29",    # serveur HTTP qui fait tourner l'API
+]
+# Outils de développement ; httpx est utilisé par le client de test de FastAPI
+dev = ["pytest>=7", "httpx>=0.27", "simu-mission[web]"]
 
 [project.scripts]
 # Permet de lancer le simulateur avec la commande « simu-mission » après installation
@@ -31,6 +37,10 @@ simu-mission-comparer = "simu_mission.comparer:main"   # étude de compromis ent
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+# La page web (HTML, JavaScript, CSS) est livrée avec le paquet
+simu_mission = ["web/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

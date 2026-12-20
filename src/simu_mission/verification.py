@@ -18,8 +18,16 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from . import monte_carlo
 from .monte_carlo import ResultatsMonteCarlo
-from .statistiques import bornes_bootstrap, bornes_clopper_pearson
+from .scenario import Scenario
+from .statistiques import (
+    bornes_bootstrap,
+    bornes_clopper_pearson,
+    convergence_bootstrap,
+    convergence_clopper_pearson,
+)
+from .systeme import Systeme
 
 # Métriques calculées par la version 0.1 (attributs de ResultatTirage)
 METRIQUES_CONNUES = {"revisite_moyenne_h", "trou_max_p95_h", "temps_reponse_moyen_h", "taux_acces_delai"}
@@ -121,3 +129,91 @@ def evaluer(exigence: Exigence, resultats: ResultatsMonteCarlo, rng: np.random.G
 
     statut, marge = decider(exigence.sens, exigence.seuil, borne_inf, borne_sup)
     return Verdict(exigence, estimation, borne_inf, borne_sup, statut, marge)
+
+
+def verifier_architecture(
+    scenario: Scenario,
+    systeme: Systeme,
+    exigences: list[Exigence],
+    afficher_progression: bool = False,
+) -> tuple[ResultatsMonteCarlo, list[Verdict]]:
+    """Simule une architecture puis rend un verdict pour chaque exigence.
+
+    C'est la séquence de calcul commune à la ligne de commande (cli.py) et à
+    l'interface web (api.py) : à configuration et graine égales, les deux
+    affichent donc exactement les mêmes verdicts.
+
+    Paramètres
+    ----------
+    scenario : le besoin (dont le nombre de tirages et la graine)
+    systeme : l'architecture évaluée
+    exigences : exigences à vérifier, dans l'ordre du fichier
+    afficher_progression : affiche l'avancement des tirages dans la console
+
+    Retourne
+    --------
+    (resultats, verdicts) : résultats Monte Carlo bruts et un verdict par exigence.
+    """
+    resultats = monte_carlo.executer(scenario, systeme, afficher_progression=afficher_progression)
+
+    # Le bootstrap utilise un générateur initialisé par la graine du scénario, et les
+    # exigences sont évaluées dans l'ordre du fichier : le résultat est reproductible.
+    rng_stats = np.random.default_rng(scenario.graine)
+    verdicts = [evaluer(e, resultats, rng_stats) for e in exigences]
+    return resultats, verdicts
+
+
+# Rééchantillonnages bootstrap par point de la courbe de convergence. Plus faible que
+# pour le verdict (5 000) car la courbe compte un point par tirage ; le dernier point,
+# lui, est remplacé par le verdict exact (voir convergence_exigence).
+N_REECHANTILLONS_CONVERGENCE = 1000
+
+
+@dataclass(frozen=True)
+class Convergence:
+    """Évolution de l'estimation et de l'intervalle d'une exigence avec le nombre de tirages.
+
+    Chaque tableau a un élément par tirage : l'élément k correspond aux k + 1 premiers tirages.
+    Les bornes valent NaN quand elles ne sont pas calculables (bootstrap sur un seul tirage).
+    """
+
+    exigence: Exigence
+    estimations: np.ndarray
+    bornes_inf: np.ndarray
+    bornes_sup: np.ndarray
+
+
+def convergence_exigence(
+    exigence: Exigence,
+    resultats: ResultatsMonteCarlo,
+    verdict: Verdict,
+    rng: np.random.Generator,
+) -> Convergence:
+    """Courbe de convergence d'une exigence, avec la même méthode que son verdict.
+
+    Paramètres
+    ----------
+    exigence : exigence étudiée
+    resultats : résultats Monte Carlo de l'étude
+    verdict : verdict final de l'exigence (sur tous les tirages)
+    rng : générateur dédié à la courbe, distinct de celui du verdict pour ne pas
+        modifier les verdicts
+
+    Retourne
+    --------
+    La Convergence. Son dernier point est exactement le verdict : la courbe aboutit
+    à la valeur affichée sur la carte de l'exigence.
+    """
+    if exigence.methode == "clopper_pearson":
+        estimations, bornes_inf, bornes_sup = convergence_clopper_pearson(
+            np.array([t.succes_acces_delai for t in resultats.tirages]),
+            np.array([t.nombre_navires for t in resultats.tirages]),
+            exigence.confiance,
+        )
+    else:
+        estimations, bornes_inf, bornes_sup = convergence_bootstrap(
+            resultats.valeurs(exigence.metrique), exigence.confiance, N_REECHANTILLONS_CONVERGENCE, rng
+        )
+    # Dernier point = verdict exact (5 000 rééchantillons), pour éviter un léger écart visuel
+    estimations[-1], bornes_inf[-1], bornes_sup[-1] = verdict.estimation, verdict.borne_inf, verdict.borne_sup
+    return Convergence(exigence, estimations, bornes_inf, bornes_sup)

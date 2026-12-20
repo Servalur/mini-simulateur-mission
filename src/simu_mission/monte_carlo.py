@@ -66,26 +66,82 @@ class ResultatsMonteCarlo:
         return np.array([getattr(t, metrique) for t in self.tirages], dtype=float)
 
 
+@dataclass(frozen=True)
+class ConditionsTirage:
+    """Conditions aléatoires d'un tirage : ce que le hasard fixe avant tout calcul.
+
+    rng : générateur du tirage, à réutiliser pour la suite du tirage (instants d'intérêt
+        du cas d'usage) afin de garder exactement la même suite de nombres aléatoires
+    date_debut : date de début de la fenêtre simulée (UTC)
+    lat_deg, lon_deg : positions des navires (degrés), tableaux (N,)
+    """
+
+    rng: np.random.Generator
+    date_debut: datetime
+    lat_deg: np.ndarray
+    lon_deg: np.ndarray
+
+    @property
+    def nombre_navires(self) -> int:
+        """Nombre de navires présents dans la zone pour ce tirage."""
+        return int(self.lat_deg.size)
+
+
+def graines_tirages(scenario: Scenario) -> np.ndarray:
+    """Graines des tirages, dérivées de la graine maîtresse par SeedSequence.
+
+    Propriété utile : la graine du tirage k ne dépend pas du nombre total de tirages.
+    Les premiers tirages d'une étude à 20 tirages sont donc ceux d'une étude à 200.
+
+    Retourne
+    --------
+    Tableau (n_tirages,) d'entiers.
+    """
+    return np.random.SeedSequence(scenario.graine).generate_state(scenario.n_tirages)
+
+
+def tirer_conditions(scenario: Scenario, graine: int) -> ConditionsTirage:
+    """Tire la date de début, le nombre et les positions des navires d'un tirage.
+
+    L'ordre des tirages (date, nombre, positions) ne doit pas changer : il fixe la suite
+    des nombres aléatoires, donc la reproductibilité des résultats publiés.
+
+    Paramètres
+    ----------
+    scenario : scénario évalué
+    graine : graine propre au tirage (voir graines_tirages)
+    """
+    rng = np.random.default_rng(int(graine))
+    date_debut = tirer_date_debut(scenario, rng)
+    nombre = tirer_nombre_navires(scenario, rng)
+    lat, lon = tirer_points_uniformes(scenario.zone, nombre, rng)
+    return ConditionsTirage(rng=rng, date_debut=date_debut, lat_deg=lat, lon_deg=lon)
+
+
 def executer(scenario: Scenario, systeme: Systeme, afficher_progression: bool = True) -> ResultatsMonteCarlo:
-    """Exécute l'ensemble des tirages Monte Carlo et rassemble les résultats."""
+    """Exécute l'ensemble des tirages Monte Carlo et rassemble les résultats.
+
+    Paramètres
+    ----------
+    scenario : le besoin (zone, navires, période, délai, nombre de tirages, graine)
+    systeme : l'architecture évaluée (constellation, capteur)
+    afficher_progression : affiche « tirage k/n » tous les 10 % (ligne de commande)
+    """
     t_s = scenario.instants_s()
 
     # Les positions inertielles ne dépendent pas de la date : calculées une seule fois
     positions_inertielles = positions_inertielles_constellation(systeme.orbites, t_s)
 
-    # Une graine indépendante par tirage, dérivée de la graine maîtresse
-    graines = np.random.SeedSequence(scenario.graine).generate_state(scenario.n_tirages)
-
     tirages: list[ResultatTirage] = []
     lat_all, lon_all, revisite_all, trou_all = [], [], [], []
 
-    for indice, graine in enumerate(graines):
-        rng = np.random.default_rng(int(graine))
-
+    for indice, graine in enumerate(graines_tirages(scenario)):
         # 1) Tirages du scénario : date de début, nombre et positions des navires
-        date_debut = tirer_date_debut(scenario, rng)
-        nombre = tirer_nombre_navires(scenario, rng)
-        lat, lon = tirer_points_uniformes(scenario.zone, nombre, rng)
+        conditions = tirer_conditions(scenario, int(graine))
+        rng = conditions.rng
+        date_debut = conditions.date_debut
+        nombre = conditions.nombre_navires
+        lat, lon = conditions.lat_deg, conditions.lon_deg
 
         # 2) Orbitographie : la constellation tourne avec la Terre à partir de cette date
         positions_terrestres = vers_repere_terrestre(positions_inertielles, date_debut, t_s)

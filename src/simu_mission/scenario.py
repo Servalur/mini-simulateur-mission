@@ -11,7 +11,7 @@ Contenu en version 0.1 :
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -108,9 +108,56 @@ def charger_scenario(chemin: str | Path) -> Scenario:
         graine=int(d["simulation"]["graine"]),
         hypotheses=list(d.get("hypotheses", [])),
     )
-    if scenario.delai_acces_h >= scenario.duree_h:
-        raise ValueError("Le délai d'accès doit être plus court que la fenêtre simulée.")
+    verifier_parametres_simulation(scenario)
     return scenario
+
+
+def verifier_parametres_simulation(scenario: Scenario) -> None:
+    """Contrôle la cohérence des paramètres de simulation. Lève ValueError en cas d'erreur.
+
+    Contrôles :
+    - le délai utile est strictement positif et plus court que la fenêtre simulée ;
+    - le pas de temps est strictement positif ;
+    - au moins deux tirages (le bootstrap en a besoin pour estimer une incertitude).
+    """
+    if not 0 < scenario.delai_acces_h < scenario.duree_h:
+        raise ValueError("Le délai d'accès doit être positif et plus court que la fenêtre simulée.")
+    if scenario.pas_s <= 0:
+        raise ValueError("Le pas de temps doit être strictement positif.")
+    if scenario.n_tirages < 2:
+        raise ValueError("Il faut au moins deux tirages Monte Carlo.")
+
+
+def adapter_scenario(
+    scenario: Scenario,
+    n_tirages: int | None = None,
+    graine: int | None = None,
+    delai_acces_h: float | None = None,
+) -> Scenario:
+    """Copie du scénario avec certains paramètres remplacés (None = valeur du fichier gardée).
+
+    Utilisée par la ligne de commande (--tirages, --graine) et par l'interface web
+    (curseurs « tirages » et « délai utile ») : les mêmes contrôles s'appliquent partout.
+
+    Paramètres
+    ----------
+    scenario : scénario chargé depuis le fichier YAML
+    n_tirages : nombre de tirages Monte Carlo
+    graine : graine aléatoire maîtresse
+    delai_acces_h : délai utile du cas d'usage (h)
+
+    Retourne
+    --------
+    Un nouveau Scenario (l'original n'est pas modifié).
+    """
+    remplacements = {
+        nom: valeur
+        for nom, valeur in {"n_tirages": n_tirages, "graine": graine, "delai_acces_h": delai_acces_h}.items()
+        if valeur is not None
+    }
+    nouveau = replace(scenario, **remplacements)
+    verifier_parametres_simulation(nouveau)
+    return nouveau
 
 
 # ---------------------------------------------------------------------------

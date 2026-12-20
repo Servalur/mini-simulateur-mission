@@ -39,10 +39,44 @@ class Systeme:
 
 
 def charger_systeme(chemin: str | Path) -> Systeme:
-    """Lit un fichier système YAML et construit la constellation correspondante."""
-    chemin = Path(chemin)
-    donnees = yaml.safe_load(chemin.read_text(encoding="utf-8"))
+    """Lit un fichier système YAML et construit la constellation correspondante.
 
+    Paramètres
+    ----------
+    chemin : chemin du fichier config/systeme_*.yaml
+
+    Retourne
+    --------
+    Le Systeme décrit par le fichier (voir construire_systeme).
+    """
+    donnees = yaml.safe_load(Path(chemin).read_text(encoding="utf-8"))
+    return construire_systeme(donnees)
+
+
+def construire_systeme(parametres: dict) -> Systeme:
+    """Construit un Systeme à partir d'un dictionnaire de même structure que le fichier YAML.
+
+    Cette fonction est le point d'entrée commun du chargement YAML (charger_systeme)
+    et de l'interface web (api.py) : les deux passent par exactement le même code,
+    ce qui garantit qu'une architecture donne les mêmes résultats quelle que soit
+    la façon dont on la décrit.
+
+    Paramètres
+    ----------
+    parametres : dictionnaire avec les clés
+        nom : identifiant court de l'architecture
+        constellation : {type: "walker", altitude_km, inclinaison_deg (degrés ou
+            "heliosynchrone"), nombre_satellites, nombre_plans, phasage,
+            etalement_raan_deg (360 par défaut), raan_origine_deg (0 par défaut)}
+        capteur : {masque_elevation_deg, demi_angle_champ_deg (None = non limitant)}
+        hypotheses : liste facultative d'identifiants du registre
+
+    Retourne
+    --------
+    Le Systeme correspondant. Lève ValueError si la constellation est incohérente
+    (type inconnu, t non multiple de p, phasage hors de [0, p[…).
+    """
+    donnees = parametres
     c = donnees["constellation"]
     if c.get("type") != "walker":
         raise ValueError("Seules les constellations de type « walker » sont prises en charge en version 0.1.")
@@ -72,12 +106,13 @@ def charger_systeme(chemin: str | Path) -> Systeme:
     # Libellé du motif : 360° = Walker delta, 180° = Walker étoile (plans quasi polaires)
     etalement = float(c.get("etalement_raan_deg", 360.0))
     motif = {360.0: "Walker delta", 180.0: "Walker étoile"}.get(etalement, f"étalement {etalement:g}°")
-    champ = "champ non limitant" if demi_angle is None else f"champ ±{demi_angle}°"
+    champ = "champ non limitant" if demi_angle is None else f"champ ±{float(demi_angle):g}°"
     inclinaison_texte = f"{np.degrees(inclinaison_rad):.2f}".replace(".", ",")  # virgule décimale
+    # Format « :g » : 520.0 s'affiche « 520 », comme quand la valeur vient d'un fichier YAML
     resume = (
         f"{motif} {c['nombre_satellites']}/{c['nombre_plans']}/{c['phasage']}, "
-        f"{c['altitude_km']} km, i = {inclinaison_texte}°, "
-        f"masque {capteur['masque_elevation_deg']}°, {champ}"
+        f"{float(c['altitude_km']):g} km, i = {inclinaison_texte}°, "
+        f"masque {float(capteur['masque_elevation_deg']):g}°, {champ}"
     )
 
     return Systeme(
