@@ -52,10 +52,12 @@ src/simu_mission/  orbitographie (J2 analytique, Walker), visibilite, revisite, 
                    cli (une architecture), comparer (étude de compromis),
                    empreinte, animation, api (FastAPI) et protection (site public),
                    web/ (page de l'interface : d3, aucun calcul) — version 0.2 en cours
-tests/             88 tests, dont test_non_regression (premiers tirages = exemples publiés)
+tests/             98 tests, dont test_non_regression (premiers tirages = exemples publiés)
                    et test_protection (demandes abusives)
+.github/workflows/ tests.yml (à chaque envoi), vitrine.yml (GitHub Pages, branche main)
 exemples/          résultats de l'étude de compromis à 4 architectures
-scripts/           installer.sh, lancer_comparaison.sh
+scripts/           installer.sh, lancer_comparaison.sh, exporter_vitrine.py (écrit site/,
+                   version statique de la page avec résultats précalculés, non versionnée)
 ```
 
 ## Commandes utiles
@@ -65,6 +67,7 @@ scripts/           installer.sh, lancer_comparaison.sh
 source .venv/bin/activate
 pytest -q                           # tests
 ./scripts/lancer_comparaison.sh 20  # étude de compromis rapide (20 tirages)
+python scripts/exporter_vitrine.py --tirages 20   # vitrine statique, essai rapide
 ```
 
 ## Résultats et leçons déjà établis

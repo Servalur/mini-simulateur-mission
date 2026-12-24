@@ -1,5 +1,7 @@
 # Résultats générés : ils se reproduisent à l'identique à partir de la configuration et de la graine
 resultats/
+# Vitrine statique : produite par scripts/exporter_vitrine.py (en ligne, par l'action GitHub)
+site/
 
 # Fichiers Python temporaires
 __pycache__/

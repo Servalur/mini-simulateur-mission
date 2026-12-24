@@ -15,6 +15,22 @@ Il reproduit, en simplifié, la démarche d'un simulateur mission :
 
 ---
 
+## Voir la simulation dans le navigateur
+
+**[Ouvrir la démonstration en ligne](https://servalur.github.io/mini-simulateur-mission/)** : carte animée
+sur 24 h, verdicts des exigences, convergence du Monte Carlo et comparaison des quatre
+architectures ci-dessous. Les résultats sont calculés à l'avance ; rien à installer.
+
+La même page existe en version interactive, avec des curseurs pour régler librement
+l'architecture (satellites, plans, altitude, champ de l'antenne…). Elle se lance en local :
+
+```bash
+pip install -e ".[web]"
+uvicorn simu_mission.api:app --port 8030     # puis ouvrir http://localhost:8030
+```
+
+---
+
 ## Résultat d'exemple : quatre architectures face au même besoin
 
 Scénario : surveillance d'une zone fictive de l'Atlantique tropical ; un navire doit être vu
@@ -68,8 +84,14 @@ mini-simulateur-mission/
 │   ├── registre.py                  # contrôle de traçabilité des hypothèses
 │   ├── rapport.py                   # rapport Markdown, CSV, figure
 │   ├── cli.py                       # évaluation d'une architecture
-│   └── comparer.py                  # étude de compromis entre architectures
-├── tests/                           # 29 tests sur des valeurs de référence connues
+│   ├── comparer.py                  # étude de compromis entre architectures
+│   ├── empreinte.py                 # empreinte SHA-256 de la configuration
+│   ├── animation.py                 # traces au sol et accès sur 24 h, pour la carte
+│   ├── api.py                       # API web (FastAPI) : traduit, ne calcule rien
+│   ├── protection.py                # limites de calcul pour un site public
+│   └── web/                         # page de l'interface (d3), sans aucun calcul
+├── scripts/exporter_vitrine.py      # démonstration en ligne : résultats précalculés
+├── tests/                           # 98 tests, dont des valeurs de référence connues
 └── exemples/comparaison/            # résultats de l'étude ci-dessus
 ```
 
@@ -127,6 +149,13 @@ python -m simu_mission.comparer \
 
 Options utiles : `--tirages 20` pour un essai rapide, `--graine 123` pour changer de tirages.
 
+**Produire la démonstration en ligne** (faite automatiquement à chaque envoi sur `main`) :
+
+```bash
+python scripts/exporter_vitrine.py               # ajouter « --tirages 20 » pour un essai rapide
+python -m http.server 8032 --directory site      # puis ouvrir http://localhost:8032
+```
+
 **Lancer les tests :**
 
 ```bash
@@ -150,7 +179,7 @@ Pour un tirage donné, tout le reste est déterministe : orbites, visibilité, m
 Les 200 résultats sont ensuite agrégés en une **estimation** et un **intervalle de confiance**,
 qui fondent le verdict de chaque exigence.
 
-En version 0.1, seul l'aléa géométrique est simulé. Une constellation héliosynchrone
+Pour l'instant, seul l'aléa géométrique est simulé. Une constellation héliosynchrone
 reproduit presque le même motif chaque jour, donc les tirages diffèrent peu et les intervalles
 sont très étroits. La méthode prendra tout son poids avec les modules suivants, qui ajoutent
 des phénomènes réellement aléatoires : activité intermittente des radars, bruit de mesure,
@@ -204,7 +233,7 @@ Deux méthodes d'intervalle :
 - Les comparaisons utilisent les **mêmes tirages** pour toutes les architectures (nombres
   aléatoires communs) : les écarts viennent de l'architecture, pas du hasard.
 
-## Limites de la version 0.1
+## Limites actuelles
 
 - Géométrie seule : un passage visible vaut une détection (pas de bilan de liaison).
 - Pas de traînée, pas de maintien à poste, orbites strictement circulaires.
@@ -216,10 +245,11 @@ Deux méthodes d'intervalle :
 
 | Version | Contenu |
 |---|---|
-| 0.2 | Module **détection RF** : bilan de liaison, diagramme du radar, probabilité de détection |
-| 0.3 | Module **géolocalisation** Doppler mono-passage, ellipses d'erreur, courbe en baignoire |
-| 0.4 | Module **segment sol** : fenêtres de contact, mémoire de bord, latence de livraison |
-| 0.5 | **Programmation** sous contraintes (allocation des antennes, choix des zones) |
+| 0.2 | **Interface web** : carte animée, verdicts en direct, démonstration en ligne (en cours) |
+| 0.3 | Module **détection RF** : bilan de liaison, diagramme du radar, probabilité de détection |
+| 0.4 | Module **géolocalisation** Doppler mono-passage, ellipses d'erreur, courbe en baignoire |
+| 0.5 | Module **segment sol** : fenêtres de contact, mémoire de bord, latence de livraison |
+| 0.6 | **Programmation** sous contraintes (allocation des antennes, choix des zones) |
 | — | Étude de sensibilité (Morris, Sobol) pour classer les hypothèses du registre |
 | — | Propagation SGP4 (Skyfield) ou Orekit pour exploiter des éphémérides réelles |
 

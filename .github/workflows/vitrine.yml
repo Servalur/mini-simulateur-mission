@@ -1,0 +1,62 @@
+# ---------------------------------------------------------------------------
+# Publication de la vitrine sur GitHub Pages.
+# À chaque envoi sur la branche main : tests, calcul des architectures d'exemple
+# (200 tirages chacune), puis mise en ligne du dossier site/ produit.
+# Rien n'est calculé quand un visiteur ouvre la page : elle lit des fichiers.
+#
+# Réglage à faire une seule fois sur GitHub : Settings > Pages > Source : « GitHub Actions ».
+# ---------------------------------------------------------------------------
+name: vitrine
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:   # permet aussi de relancer la publication à la main
+
+# Droits minimaux : lire le code, publier la page
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Une seule publication à la fois ; on laisse finir celle qui est en cours
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Installer Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Installer le simulateur et les outils de test
+        run: pip install -e ".[dev]"
+
+      - name: Lancer les tests (pas de publication si l'un d'eux échoue)
+        run: pytest -q
+
+      - name: Calculer la vitrine
+        run: python scripts/exporter_vitrine.py
+
+      - name: Préparer le dossier pour GitHub Pages
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  publier:
+    needs: construire
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publication.outputs.page_url }}
+    steps:
+      - name: Mettre la vitrine en ligne
+        id: publication
+        uses: actions/deploy-pages@v5

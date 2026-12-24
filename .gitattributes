@@ -1,0 +1,6 @@
+# Fins de ligne identiques sur Windows et Linux (LF), quel que soit le réglage de git :
+# - l'empreinte SHA-256 porte sur les octets des fichiers de configuration, donc une
+#   conversion automatique la ferait changer d'une machine à l'autre ;
+# - un script .sh aux fins de ligne Windows ne s'exécute pas sous Linux.
+config/** text eol=lf
+*.sh      text eol=lf

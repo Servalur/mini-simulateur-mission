@@ -44,4 +44,5 @@ simu_mission = ["web/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]   # les tests tournent même sans installer le paquet
+# src : les tests tournent même sans installer le paquet ; scripts : test de l'export de la vitrine
+pythonpath = ["src", "scripts"]

@@ -1032,6 +1032,9 @@ async function demarrer() {
     $("sous-titre").textContent = `Impossible de charger le scénario : ${erreur.message}`;
     return;
   }
+  // Repère pour style.css : la disposition sur téléphone dépend du mode
+  document.body.classList.add(`mode-${etat.mode}`);
+
   const s = etat.config.scenario;
   s.zone = orienterPourD3(s.zone);   // une seule fois : toute la carte utilise la zone orientée
   $("sous-titre").textContent =
