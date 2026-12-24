@@ -60,7 +60,8 @@ Calculée sur 24 h au pas de 60 s, pour un tirage (graine du scénario) :
 ## 2. Interface (page statique)
 
 Dossier `src/simu_mission/web/` : `index.html`, `app.js`, `style.css`.
-Bibliothèques par CDN : d3 (carte, graphiques) et topojson + world-atlas (côtes, échelle 110m).
+Bibliothèques : d3 (carte, graphiques) et topojson + world-atlas (côtes, échelle 110m). Elles sont
+servies par le site, comme la police (`web/externe/`) : le navigateur ne contacte aucun autre serveur.
 Pas de framework lourd. Code JavaScript commenté en français, comme le Python.
 
 ### Disposition de l'écran principal
@@ -128,6 +129,7 @@ Pas de framework lourd. Code JavaScript commenté en français, comme le Python.
 | IHM-07 | Seul le proxy HTTPS est joignable depuis Internet ; le port de l'API ne l'est pas |
 | IHM-08 | Un même visiteur ne peut pas enchaîner les calculs au-delà de la limite fixée ; une rafale de demandes est refusée sans ralentir les autres services du serveur |
 | IHM-09 | Le dépôt et le site ne contiennent aucune information personnelle ni aucun détail sur l'hébergement |
+| IHM-10 | Ouvrir la page ne provoque aucune requête vers un autre site (police et bibliothèques comprises) |
 
 ## Hors périmètre de la version 0.2
 

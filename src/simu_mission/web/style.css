@@ -9,6 +9,15 @@
      choisies pour ne jamais se confondre avec les couleurs de verdict.
    =========================================================================== */
 
+/* Police Atkinson Hyperlegible Next : conçue pour la lisibilité, y compris sur petit écran.
+   Un seul fichier à graisse variable, servi par le site (voir externe/LISEZMOI.md). */
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("externe/atkinson-hyperlegible-next.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;          /* le texte s'affiche tout de suite, avant l'arrivée de la police */
+}
+
 :root {
   /* Fond et texte */
   --encre: #18293a;            /* texte, traits, seuils */

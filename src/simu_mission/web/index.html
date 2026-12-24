@@ -10,6 +10,7 @@
     index.html : structure de la page (ce fichier)
     style.css  : présentation (couleurs, disposition, téléphone)
     app.js     : chargement des données, carte animée, verdicts, onglets
+    externe/   : police, bibliothèques et fond de carte (aucun appel à un autre site)
 -->
 <html lang="fr">
 <head>
@@ -18,10 +19,14 @@
   <title>Simulateur de performance mission</title>
   <meta name="description" content="Couverture, revisite et vérification des exigences d'une constellation de satellites. Données fictives.">
 
-  <!-- Police Atkinson Hyperlegible Next : conçue pour la lisibilité, y compris sur petit écran -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=swap">
+  <!--
+    Règle de sécurité appliquée par le navigateur : la page ne charge et ne contacte que son
+    propre site. Placée ici pour valoir aussi en mode vitrine, où l'on ne maîtrise pas les
+    en-têtes du serveur ; en mode direct, api.py envoie la même règle en en-tête.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -201,9 +206,10 @@
     </section>
   </main>
 
-  <!-- Bibliothèques : d3 (carte, graphiques) et topojson (lecture du fond de carte) -->
-  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <!-- Bibliothèques, servies par le site (voir externe/LISEZMOI.md) :
+       d3 (carte, graphiques) et topojson (lecture du fond de carte) -->
+  <script src="externe/d3.min.js"></script>
+  <script src="externe/topojson-client.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

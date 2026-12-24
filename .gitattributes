@@ -4,3 +4,6 @@
 # - un script .sh aux fins de ligne Windows ne s'exécute pas sous Linux.
 config/** text eol=lf
 *.sh      text eol=lf
+
+# Copies de bibliothèques : octets conservés tels quels (leur empreinte est contrôlée par un test)
+src/simu_mission/web/externe/** -text

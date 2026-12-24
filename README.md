@@ -89,9 +89,9 @@ mini-simulateur-mission/
 │   ├── animation.py                 # traces au sol et accès sur 24 h, pour la carte
 │   ├── api.py                       # API web (FastAPI) : traduit, ne calcule rien
 │   ├── protection.py                # limites de calcul pour un site public
-│   └── web/                         # page de l'interface (d3), sans aucun calcul
+│   └── web/                         # page de l'interface (d3), sans aucun calcul ni appel extérieur
 ├── scripts/exporter_vitrine.py      # démonstration en ligne : résultats précalculés
-├── tests/                           # 98 tests, dont des valeurs de référence connues
+├── tests/                           # 102 tests, dont des valeurs de référence connues
 └── exemples/comparaison/            # résultats de l'étude ci-dessus
 ```
 

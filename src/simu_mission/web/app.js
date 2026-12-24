@@ -38,7 +38,7 @@
 const DELAI_DETECTION_API_MS = 2500;
 
 // Fond de carte : terres émergées au 1/110 000 000 (léger, suffisant à cette échelle)
-const URL_FOND_DE_CARTE = "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json";
+const URL_FOND_DE_CARTE = "externe/land-110m.json";
 
 // Durée de la traînée derrière chaque satellite (min) : environ une révolution à 520 km
 const TRAINEE_MIN = 95;

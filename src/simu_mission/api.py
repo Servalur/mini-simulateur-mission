@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import json
 import math
+import mimetypes
 import os
 import threading
 import time
@@ -461,17 +462,15 @@ app = FastAPI(
 )
 
 # En-têtes de sécurité ajoutés à toutes les réponses :
-# - la page ne peut charger des scripts que depuis le site et le CDN des bibliothèques ;
+# - la page ne charge et ne contacte que son propre site (même règle dans web/index.html) ;
 # - elle ne peut pas être affichée dans le cadre d'un autre site (piège au clic) ;
 # - le navigateur ne devine pas le type des fichiers et ne transmet pas l'adresse d'origine.
 EN_TETES_SECURITE = {
     "Content-Security-Policy": (
         "default-src 'self'; "
-        "script-src 'self' https://cdn.jsdelivr.net; "
-        "connect-src 'self' https://cdn.jsdelivr.net; "
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-        "font-src https://fonts.gstatic.com; "
+        "style-src 'self' 'unsafe-inline'; "
         "img-src 'self' data:; "
+        "object-src 'none'; "
         "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     ),
     "X-Content-Type-Options": "nosniff",
@@ -577,6 +576,9 @@ def animation(parametres: ParametresArchitecture, requete: Request) -> dict:
         calcul=lambda: calculer_donnees_animation(parametres),
     )
 
+
+# Type des polices woff2, absent de la table de Python sur certaines machines
+mimetypes.add_type("font/woff2", ".woff2")
 
 # Page web : montée en dernier pour ne pas masquer les routes /api
 if DOSSIER_WEB.is_dir():

@@ -39,8 +39,8 @@ simu-mission-comparer = "simu_mission.comparer:main"   # étude de compromis ent
 where = ["src"]
 
 [tool.setuptools.package-data]
-# La page web (HTML, JavaScript, CSS) est livrée avec le paquet
-simu_mission = ["web/*"]
+# La page web (HTML, JavaScript, CSS) et ses fichiers externes sont livrés avec le paquet
+simu_mission = ["web/*", "web/externe/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

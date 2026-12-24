@@ -51,8 +51,9 @@ src/simu_mission/  orbitographie (J2 analytique, Walker), visibilite, revisite, 
                    systeme, monte_carlo, statistiques, verification, registre, rapport,
                    cli (une architecture), comparer (étude de compromis),
                    empreinte, animation, api (FastAPI) et protection (site public),
-                   web/ (page de l'interface : d3, aucun calcul) — version 0.2 en cours
-tests/             98 tests, dont test_non_regression (premiers tirages = exemples publiés)
+                   web/ (page de l'interface : d3, aucun calcul) — version 0.2 en cours,
+                   web/externe/ (police, d3, fond de carte : copies à ne pas modifier)
+tests/             102 tests, dont test_non_regression (premiers tirages = exemples publiés)
                    et test_protection (demandes abusives)
 .github/workflows/ tests.yml (à chaque envoi), vitrine.yml (GitHub Pages, branche main)
 exemples/          résultats de l'étude de compromis à 4 architectures
@@ -87,6 +88,8 @@ python scripts/exporter_vitrine.py --tirages 20   # vitrine statique, essai rapi
 - Ce dépôt est **public** : n'y écrire aucune information personnelle (nom, métier, adresse
   e-mail) ni aucun détail sur les serveurs qui l'hébergent (fournisseur, adresse, autres
   services, ressources). Ces informations restent hors du dépôt.
+- La page ne charge rien depuis un autre site (pas de CDN ni de Google Fonts) : toute
+  bibliothèque ajoutée va dans `web/externe/`, avec sa licence et son empreinte.
 - L'interface web est servie derrière un proxy HTTPS ; l'API écoute seulement en local
   (127.0.0.1). Le calcul est borné (un calcul à la fois, file d'attente courte, budget
   satellites × tirages, limite de calculs par visiteur, cache) : un site public ne doit pas
