@@ -78,12 +78,12 @@ def metriques_point(visible: np.ndarray, pas_s: float) -> MetriquesRevisite:
     if indices_visibles.size == 0:
         temps_reponse_moyen_h = duree_fenetre_h    # convention pessimiste
     else:
-        instants = np.arange(longueur)
-        # Pour chaque instant, indice du prochain instant visible (recherche dichotomique)
-        position = np.searchsorted(indices_visibles, instants)
-        connu = position < indices_visibles.size   # exclut les instants après le dernier accès
-        attente = indices_visibles[position[connu]] - instants[connu]
-        temps_reponse_moyen_h = float(attente.mean() * pas_h)
+        # Dans un trou de L pas suivi d'un accès, les attentes valent L, L−1, … 1 : leur somme est
+        # L(L+1)/2. Elle est nulle pendant les accès. Les instants après le dernier accès sont exclus.
+        longueurs_trous = np.concatenate(([debuts[0]], debuts[1:] - fins[:-1]))
+        somme_attentes = int((longueurs_trous * (longueurs_trous + 1) // 2).sum())
+        nombre_instants = int(indices_visibles[-1]) + 1
+        temps_reponse_moyen_h = float(somme_attentes / nombre_instants * pas_h)
 
     return MetriquesRevisite(nombre_acces, revisite_moyenne_h, trou_max_h, temps_reponse_moyen_h)
 

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Interface du simulateur de performance mission (version 0.2).
+  Interface du simulateur de performance mission.
 
   Cette page ne fait aucun calcul de physique ni de statistique : elle affiche ce que
   renvoie le paquet Python simu_mission, soit en direct par l'API (mode « direct »),
@@ -9,7 +9,7 @@
   Organisation :
     index.html : structure de la page (ce fichier)
     style.css  : présentation (couleurs, disposition, téléphone)
-    app.js     : chargement des données, carte animée, verdicts, onglets
+    *.js       : un fichier par partie de la page (liste en tête de commun.js)
     externe/   : police, bibliothèques et fond de carte (aucun appel à un autre site)
 -->
 <html lang="fr">
@@ -17,7 +17,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Simulateur de performance mission</title>
-  <meta name="description" content="Couverture, revisite et vérification des exigences d'une constellation de satellites. Données fictives.">
+  <meta name="description" content="Placez vos satellites et voyez s'ils surveillent assez bien une zone de pêche. Simulateur pédagogique, données fictives.">
 
   <!--
     Règle de sécurité appliquée par le navigateur : la page ne charge et ne contacte que son
@@ -34,182 +34,336 @@
   <header class="entete">
     <div>
       <h1>Simulateur de performance mission</h1>
-      <p class="sous-titre" id="sous-titre">Chargement du scénario…</p>
+      <p class="mission" id="mission">Chargement…</p>
     </div>
-    <p class="mention">Données fictives : zone inventée, navires tirés au hasard, constellation générique.</p>
+    <button type="button" class="bouton-secondaire" id="ouvrir-visite">Visite guidée (1 min)</button>
   </header>
 
   <!-- ===================== Onglets ===================== -->
   <nav class="onglets" role="tablist" aria-label="Vues">
-    <button role="tab" id="onglet-carte" aria-controls="vue-carte" aria-selected="true">Carte</button>
+    <button role="tab" id="onglet-carte" aria-controls="vue-carte" aria-selected="true">Simulateur</button>
+    <button role="tab" id="onglet-comprendre" aria-controls="vue-comprendre" aria-selected="false" tabindex="-1">Comprendre</button>
     <button role="tab" id="onglet-monte-carlo" aria-controls="vue-monte-carlo" aria-selected="false" tabindex="-1">Monte Carlo</button>
     <button role="tab" id="onglet-comparaison" aria-controls="vue-comparaison" aria-selected="false" tabindex="-1">Comparaison</button>
     <button role="tab" id="onglet-hypotheses" aria-controls="vue-hypotheses" aria-selected="false" tabindex="-1">Hypothèses</button>
   </nav>
 
   <main>
-    <!-- ===================== Vue principale : carte ===================== -->
+    <!-- ===================== Simulateur ===================== -->
     <section id="vue-carte" class="vue vue-carte" role="tabpanel" aria-labelledby="onglet-carte">
 
-      <!-- Paramètres de l'architecture (curseurs en mode direct, liste en mode vitrine) -->
+      <!-- Réglages. Les boutons « ? » (data-terme) ouvrent une définition : voir guide.js -->
       <aside class="panneau parametres" aria-labelledby="titre-parametres">
-        <h2 id="titre-parametres">Architecture</h2>
-
-        <!-- Mode vitrine : choix parmi les architectures précalculées -->
-        <div id="choix-vitrine" class="champ" hidden>
-          <label for="liste-architectures">Architecture précalculée</label>
-          <select id="liste-architectures"></select>
-          <p class="aide">Version de démonstration : les résultats ont été calculés à l'avance.</p>
-        </div>
-
-        <!-- Mode direct : réglages libres -->
+        <h2 id="titre-parametres">Votre constellation</h2>
         <form id="formulaire" autocomplete="off">
           <div class="champ">
             <label for="exemple">Partir d'un exemple</label>
             <select id="exemple"></select>
           </div>
 
-          <fieldset class="champ">
-            <legend>Répartition des plans</legend>
-            <div class="bascule" role="radiogroup">
-              <label><input type="radio" name="motif" value="360" checked> Walker delta (360°)</label>
-              <label><input type="radio" name="motif" value="180"> Walker étoile (180°)</label>
-            </div>
-          </fieldset>
-
-          <!-- Chaque curseur : libellé, valeur affichée, curseur. Les bornes viennent de l'API. -->
           <div class="champ curseur">
-            <label for="plans">Plans orbitaux <output id="val-plans"></output></label>
+            <div class="intitule"><label for="plans">Orbites</label> <button type="button" class="definition" data-terme="orbite" aria-label="Définition : orbite">?</button> <output id="val-plans" for="plans"></output></div>
             <input type="range" id="plans" min="1" max="12" step="1">
           </div>
           <div class="champ curseur">
-            <label for="par-plan">Satellites par plan <output id="val-par-plan"></output></label>
+            <div class="intitule"><label for="par-plan">Satellites par orbite</label> <button type="button" class="definition" data-terme="par_orbite" aria-label="Définition : satellites par orbite">?</button> <output id="val-par-plan" for="par-plan"></output></div>
             <input type="range" id="par-plan" min="1" max="12" step="1">
             <p class="aide" id="total-satellites"></p>
           </div>
+
+          <fieldset class="champ" id="choix-motif">
+            <legend class="intitule"><span>Répartition des orbites</span> <button type="button" class="definition" data-terme="repartition" aria-label="Définition : étoile ou delta">?</button></legend>
+            <div class="bascule">
+              <label><input type="radio" name="motif" value="180"><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0-10V10M-7-7L7 7M-10 0H10M-7 7L7-7"/></svg>Étoile</label>
+              <label><input type="radio" name="motif" value="360" checked><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0-9L9 7H-9Z"/></svg>Delta</label>
+            </div>
+            <p class="aide" id="aide-motif" hidden>Avec une seule orbite, il n'y a rien à répartir.</p>
+          </fieldset>
+
           <div class="champ curseur">
-            <label for="phasage">Phasage f <output id="val-phasage"></output></label>
-            <input type="range" id="phasage" min="0" max="3" step="1">
-          </div>
-          <div class="champ curseur">
-            <label for="altitude">Altitude <output id="val-altitude"></output></label>
+            <div class="intitule"><label for="altitude">Altitude</label> <button type="button" class="definition" data-terme="altitude" aria-label="Définition : altitude">?</button> <output id="val-altitude" for="altitude"></output></div>
             <input type="range" id="altitude" step="10">
           </div>
-          <div class="champ">
-            <label class="case"><input type="checkbox" id="heliosynchrone" checked> Orbite héliosynchrone</label>
-          </div>
-          <div class="champ curseur" id="bloc-inclinaison" hidden>
-            <label for="inclinaison">Inclinaison <output id="val-inclinaison"></output></label>
-            <input type="range" id="inclinaison" step="0.5">
-          </div>
-          <div class="champ curseur">
-            <label for="masque">Masque d'élévation <output id="val-masque"></output></label>
-            <input type="range" id="masque" step="1">
-          </div>
-          <div class="champ curseur">
-            <label for="champ">Demi-angle du champ <output id="val-champ"></output></label>
-            <input type="range" id="champ" step="1">
-            <label class="case"><input type="checkbox" id="champ-illimite"> Champ non limitant</label>
-          </div>
-          <div class="champ curseur">
-            <label for="delai">Délai utile <output id="val-delai"></output></label>
-            <input type="range" id="delai" step="0.5">
-          </div>
-          <div class="champ curseur">
-            <label for="tirages">Tirages Monte Carlo <output id="val-tirages"></output></label>
-            <input type="range" id="tirages" step="1">
-            <p class="aide" id="aide-tirages"></p>
-          </div>
+
+          <fieldset class="champ">
+            <legend class="intitule">Conditions</legend>
+            <div class="option"><label class="case"><input type="checkbox" id="navires-mobiles" role="switch"> Navires en mouvement</label> <button type="button" class="definition" data-terme="mouvement" aria-label="Définition : navires en mouvement">?</button></div>
+            <div class="option"><label class="case"><input type="checkbox" id="imprevus" role="switch"> Imprévus (pannes, ratés)</label> <button type="button" class="definition" data-terme="imprevus" aria-label="Définition : imprévus">?</button></div>
+          </fieldset>
+
+          <!-- Réglages avancés : mode direct seulement (la vitrine ne calcule rien) -->
+          <details class="champ" id="reglages-avances">
+            <summary>Réglages avancés</summary>
+            <div class="champ curseur">
+              <div class="intitule"><label for="phasage">Phasage</label> <button type="button" class="definition" data-terme="phasage" aria-label="Définition : phasage">?</button> <output id="val-phasage" for="phasage"></output></div>
+              <input type="range" id="phasage" min="0" max="3" step="1">
+            </div>
+            <div class="option"><label class="case"><input type="checkbox" id="heliosynchrone" checked> Orbite héliosynchrone</label> <button type="button" class="definition" data-terme="heliosynchrone" aria-label="Définition : orbite héliosynchrone">?</button></div>
+            <div class="champ curseur" id="bloc-inclinaison" hidden>
+              <div class="intitule"><label for="inclinaison">Inclinaison</label> <button type="button" class="definition" data-terme="inclinaison" aria-label="Définition : inclinaison">?</button> <output id="val-inclinaison" for="inclinaison"></output></div>
+              <input type="range" id="inclinaison" step="0.5">
+            </div>
+            <div class="champ curseur">
+              <div class="intitule"><label for="masque">Masque d'élévation</label> <button type="button" class="definition" data-terme="masque" aria-label="Définition : masque d'élévation">?</button> <output id="val-masque" for="masque"></output></div>
+              <input type="range" id="masque" step="1">
+            </div>
+            <div class="champ curseur">
+              <div class="intitule"><label for="champ">Champ de l'antenne</label> <button type="button" class="definition" data-terme="champ" aria-label="Définition : champ de l'antenne">?</button> <output id="val-champ" for="champ"></output></div>
+              <input type="range" id="champ" step="1">
+              <label class="case"><input type="checkbox" id="champ-illimite"> Champ non limitant</label>
+            </div>
+            <div class="champ curseur">
+              <div class="intitule"><label for="delai">Délai utile</label> <button type="button" class="definition" data-terme="delai" aria-label="Définition : délai utile">?</button> <output id="val-delai" for="delai"></output></div>
+              <input type="range" id="delai" step="0.5">
+            </div>
+            <div class="champ curseur">
+              <div class="intitule"><label for="tirages">Semaines simulées</label> <button type="button" class="definition" data-terme="tirage" aria-label="Définition : tirage">?</button> <output id="val-tirages" for="tirages"></output></div>
+              <input type="range" id="tirages" step="1">
+            </div>
+          </details>
 
           <button type="submit" id="lancer" class="bouton-principal">Lancer la simulation</button>
         </form>
-
-        <!-- Avancement ou erreur : hors du formulaire, qui est caché en mode vitrine -->
         <p id="etat-calcul" class="etat" role="status" aria-live="polite"></p>
       </aside>
 
-      <!-- Carte animée et chronogramme -->
+      <!-- Carte, lecture, navire suivi, calendrier -->
       <div class="centre">
         <figure class="carte" id="carte">
-          <svg id="svg-carte" role="img" aria-label="Carte de la zone surveillée : traces au sol des satellites, empreintes et navires"></svg>
+          <svg id="svg-carte" role="img" aria-label="Carte de la zone surveillée : satellites, ce qu'ils voient, et navires. La liste des navires est sous la carte."></svg>
           <div class="commandes-carte">
             <button type="button" id="zoom-zone">Zone</button>
             <button type="button" id="zoom-monde">Monde</button>
           </div>
-          <figcaption class="legende" id="legende-carte"></figcaption>
+          <figcaption>
+            <div class="legende" id="legende-carte"></div>
+          </figcaption>
         </figure>
 
         <div class="lecture" aria-label="Lecture de l'animation">
           <button type="button" id="lecture" class="bouton-lecture" aria-pressed="false">Lecture</button>
-          <input type="range" id="curseur-temps" min="0" max="1440" step="1" value="0" aria-label="Instant affiché">
+          <input type="range" id="curseur-temps" min="0" max="10080" step="1" value="0" aria-label="Instant affiché dans la semaine">
           <select id="vitesse" aria-label="Vitesse de lecture">
             <option value="1">1 min par seconde</option>
             <option value="5" selected>5 min par seconde</option>
             <option value="20">20 min par seconde</option>
+            <option value="60">1 h par seconde</option>
           </select>
           <p class="horloge" id="horloge" aria-live="off"></p>
         </div>
 
-        <figure class="chronogramme">
-          <svg id="svg-chrono" role="img" aria-label="Chronogramme sur 24 heures : périodes où au moins un navire est observé"></svg>
-          <figcaption class="legende" id="legende-chrono"></figcaption>
+        <section class="panneau navire" id="suivi-navire" aria-label="Navire suivi">
+          <div class="navire-choix">
+            <label for="liste-navires">Suivre un navire</label>
+            <select id="liste-navires"></select>
+            <label for="couleur-zone" class="a-droite">Couleur de la zone</label>
+            <select id="couleur-zone">
+              <option value="instant" selected>en ce moment</option>
+              <option value="semaine">bilan de la semaine</option>
+              <option value="aucune">aucune</option>
+            </select>
+          </div>
+          <p class="aide" id="invitation-navire">Touchez un navire sur la carte, ou choisissez-le ici, pour le suivre pendant toute la semaine.</p>
+          <div id="fiche-navire" hidden>
+            <div class="navire-entete">
+              <p id="navire-etat" class="navire-etat"></p>
+              <label class="case"><input type="checkbox" id="suivre" role="switch"> Garder au centre</label>
+              <button type="button" class="lien" id="faire-bouger">Faire bouger les navires</button>
+              <button type="button" class="lien" id="quitter-navire">Ne plus suivre</button>
+            </div>
+            <dl id="navire-details"></dl>
+          </div>
+        </section>
+
+        <figure class="calendrier">
+          <h3 id="titre-calendrier">Quand voit-on au moins un navire ?</h3>
+          <svg id="svg-calendrier" role="img" aria-label="Calendrier de la semaine, une ligne par jour : passages en vert, plus long trou hachuré"></svg>
+          <figcaption class="legende" id="legende-calendrier"></figcaption>
         </figure>
       </div>
 
-      <!-- Verdicts des exigences -->
-      <aside class="panneau verdicts" aria-labelledby="titre-verdicts">
-        <h2 id="titre-verdicts">Exigences</h2>
-        <p class="aide" id="resume-simulation">Lancez une simulation pour obtenir les verdicts.</p>
+      <!-- Objectifs -->
+      <aside class="panneau verdicts" id="panneau-verdicts" aria-labelledby="titre-verdicts">
+        <h2 id="titre-verdicts">Vos objectifs</h2>
+        <p id="bilan" class="bilan" role="status"></p>
+        <div class="cout">
+          <p><span id="cout" class="cout-total"></span> fictifs <button type="button" class="definition" data-terme="cout" aria-label="Définition : coût fictif">?</button></p>
+          <p class="aide" id="cout-detail"></p>
+        </div>
+        <p class="defi" id="defi"></p>
         <ol id="liste-verdicts" class="liste-verdicts"></ol>
-        <p class="aide regle">Conforme si la borne défavorable de l'intervalle respecte le seuil ; non conforme si même la borne favorable le viole ; indéterminé sinon.</p>
+        <details class="technique">
+          <summary>Détails techniques</summary>
+          <div id="details-techniques"></div>
+        </details>
       </aside>
     </section>
 
-    <!-- ===================== Onglet Monte Carlo ===================== -->
-    <section id="vue-monte-carlo" class="vue vue-texte" role="tabpanel" aria-labelledby="onglet-monte-carlo" hidden>
-      <div class="entete-vue">
-        <h2>Convergence de l'étude</h2>
-        <div class="champ en-ligne">
-          <label for="exigence-mc">Exigence</label>
-          <select id="exigence-mc"></select>
+    <!-- ===================== Comprendre ===================== -->
+    <section id="vue-comprendre" class="vue vue-texte" role="tabpanel" aria-labelledby="onglet-comprendre" hidden>
+      <h2>Pourquoi un seul satellite ne suffit pas</h2>
+      <div class="cote-a-cote">
+        <div class="texte">
+          <p>Un satellite en orbite basse fait le tour de la Terre en une heure et demie environ. À chaque instant, il ne voit qu'un disque au sol : son <button type="button" class="terme" data-terme="empreinte">empreinte</button>.</p>
+          <p>Pendant ce temps, la Terre tourne sous lui. Il ne repasse donc au-dessus d'un navire que quelques fois par jour, et toujours aux mêmes heures. Entre deux passages, le navire n'est pas surveillé : c'est un <button type="button" class="terme" data-terme="trou">trou de couverture</button>.</p>
+          <p>Une constellation, c'est plusieurs satellites placés pour que leurs passages se complètent.</p>
         </div>
-      </div>
-      <p class="aide" id="aide-mc">Lancez une simulation depuis l'onglet Carte.</p>
-      <div class="graphiques">
+        <!-- Schéma fixe : Terre, satellite, nadir, champ et empreinte (proportions non respectées) -->
         <figure>
-          <svg id="svg-convergence" role="img" aria-label="Estimation et intervalle de confiance en fonction du nombre de tirages"></svg>
-          <figcaption>Estimation et intervalle de confiance après 1, 2, … n tirages. La ligne pointillée est le seuil.</figcaption>
-        </figure>
-        <figure>
-          <svg id="svg-histogramme" role="img" aria-label="Histogramme des valeurs par tirage"></svg>
-          <figcaption>Valeur de la métrique pour chaque tirage.</figcaption>
+          <svg viewBox="0 0 520 300" role="img" aria-label="Un satellite au-dessus de la Terre. Juste en dessous, le nadir. De chaque côté, le champ de l'antenne découpe au sol l'empreinte, où se trouve un navire." class="schema-vue">
+            <circle class="globe-mer" cx="260" cy="900" r="680"/>
+            <path class="schema-champ" d="M260 60 L14.8 265.8 A680 680 0 0 1 505.2 265.8 Z"/>
+            <path class="schema-empreinte" d="M14.8 265.8 A680 680 0 0 1 505.2 265.8"/>
+            <line class="schema-nadir" x1="260" y1="68" x2="260" y2="220"/>
+            <circle class="schema-point" cx="260" cy="220" r="4"/>
+            <circle class="satellite" cx="260" cy="60" r="9" fill="#2b63ab"/>
+            <circle class="navire" cx="400" cy="234.6" r="7" fill="#12b85a"/>
+            <text x="260" y="38" text-anchor="middle">satellite</text>
+            <text x="268" y="160">nadir : juste sous le satellite</text>
+            <text x="128" y="122" text-anchor="end">champ de l'antenne</text>
+            <text x="260" y="248" text-anchor="middle">empreinte : ce que voit le satellite</text>
+            <text x="412" y="226">navire vu</text>
+          </svg>
         </figure>
       </div>
+
+      <h2>Étoile ou delta : comment répartir les orbites</h2>
+      <p class="chapeau">Chaque orbite passe au-dessus d'un navire deux fois par jour, à douze heures d'écart. Toute la question est de choisir des orbites qui passent à des heures différentes.</p>
+      <div class="champ curseur curseur-schema">
+        <div class="intitule"><label for="orbites-schema">Nombre d'orbites</label> <output id="val-orbites-schema" for="orbites-schema">4</output></div>
+        <input type="range" id="orbites-schema" min="2" max="6" step="1" value="4">
+      </div>
+      <div class="deux-motifs">
+        <article class="panneau">
+          <h3>Walker étoile</h3>
+          <p>Les orbites sont réparties sur <strong>un demi-tour</strong> (180°). Vues du pôle, elles se croisent comme les branches d'une étoile. Chacune a ses propres heures de passage.</p>
+          <div class="schemas">
+            <figure><svg id="globe-etoile" role="img" aria-label="La Terre vue du pôle Nord : les orbites se croisent en branches régulières"></svg><figcaption>Vu du pôle Nord</figcaption></figure>
+            <figure><svg id="cadran-etoile" role="img" aria-label="Cadran de 24 heures : heures de passage de l'étoile"></svg><figcaption>Heures de passage</figcaption></figure>
+          </div>
+          <p class="bilan-schema" id="bilan-etoile"></p>
+          <button type="button" class="bouton-secondaire" data-essayer="180">Essayer dans le simulateur</button>
+        </article>
+        <article class="panneau">
+          <h3>Walker delta</h3>
+          <p>Les orbites sont réparties sur <strong>un tour complet</strong> (360°). Avec un nombre pair d'orbites, elles vont par paires opposées, qui passent aux mêmes heures.</p>
+          <div class="schemas">
+            <figure><svg id="globe-delta" role="img" aria-label="La Terre vue du pôle Nord : avec un nombre pair d'orbites, elles se superposent deux à deux"></svg><figcaption>Vu du pôle Nord</figcaption></figure>
+            <figure><svg id="cadran-delta" role="img" aria-label="Cadran de 24 heures : heures de passage du delta"></svg><figcaption>Heures de passage</figcaption></figure>
+          </div>
+          <p class="bilan-schema" id="bilan-delta"></p>
+          <button type="button" class="bouton-secondaire" data-essayer="360">Essayer dans le simulateur</button>
+        </article>
+      </div>
+      <p class="conclusion" id="conclusion-schemas" aria-live="polite"></p>
+      <p class="aide">Schémas : orbites dessinées bien plus hautes qu'en réalité. Ce constat vaut pour des orbites qui passent près des pôles, comme ici. Le delta est surtout utile avec des orbites inclinées, qui restent plus près de l'équateur. Ces deux répartitions portent le nom de l'ingénieur britannique John Walker.</p>
+
+      <h2>Pourquoi simuler autant de semaines</h2>
+      <div class="texte">
+        <p>Une seule semaine pourrait être un coup de chance : une bonne date, des navires bien placés. Le simulateur rejoue donc la semaine un grand nombre de fois, en tirant au sort la date et les navires. C'est la méthode de <button type="button" class="terme" data-terme="monte_carlo">Monte Carlo</button>.</p>
+        <p>On regarde ensuite deux choses : la moyenne respecte-t-elle la limite, et les semaines donnent-elles toutes à peu près le même résultat ? <button type="button" class="lien" data-onglet="onglet-monte-carlo">Voir ces deux graphiques</button></p>
+      </div>
+
+      <h2>Vocabulaire</h2>
+      <dl class="vocabulaire" id="vocabulaire"></dl>
     </section>
 
-    <!-- ===================== Onglet Comparaison ===================== -->
+    <!-- ===================== Monte Carlo ===================== -->
+    <section id="vue-monte-carlo" class="vue vue-texte" role="tabpanel" aria-labelledby="onglet-monte-carlo" hidden>
+      <h2>L'objectif est-il atteint, et peut-on s'y fier ?</h2>
+      <p class="aide" id="constellation-mc"></p>
+      <div class="choix-objectif" id="choix-objectif" role="group" aria-label="Objectif affiché"></div>
+      <div id="verdict-mc" class="verdict-mc" aria-live="polite"></div>
+
+      <div class="graphiques">
+        <figure>
+          <h3>Semaine par semaine</h3>
+          <div class="barre-semaines" id="barre-semaines"></div>
+          <figcaption id="phrase-histogramme"></figcaption>
+          <svg id="svg-histogramme" role="img" aria-label="Répartition des semaines simulées, en vert du bon côté de la limite et en rouge de l'autre"></svg>
+        </figure>
+        <figure>
+          <h3>A-t-on simulé assez de semaines ?</h3>
+          <figcaption id="phrase-convergence"></figcaption>
+          <svg id="svg-convergence" role="img" aria-label="Moyenne et marge d'incertitude selon le nombre de semaines simulées, sur fond vert du bon côté de la limite et rouge de l'autre"></svg>
+        </figure>
+      </div>
+      <p class="aide">« Atteint » porte sur la moyenne des semaines, pas sur chacune. Et la conclusion ne vaut que si les <button type="button" class="lien" data-onglet="onglet-hypotheses">hypothèses</button> sont justes.</p>
+    </section>
+
+    <!-- ===================== Comparaison ===================== -->
     <section id="vue-comparaison" class="vue vue-texte" role="tabpanel" aria-labelledby="onglet-comparaison" hidden>
-      <h2>Comparaison des architectures d'exemple</h2>
-      <p class="aide" id="aide-comparaison"></p>
+      <h2>La constellation la moins chère qui suffit</h2>
+      <p id="phrase-nuage"></p>
+      <figure class="nuage">
+        <svg id="svg-nuage" role="img" aria-label="Chaque symbole est une constellation, placée selon son coût et son plus long trou sans surveillance"></svg>
+        <figcaption>
+          <div class="legende">
+            <span><svg class="symbole" viewBox="-7 -7 14 14" aria-hidden="true"><path d="M0-6L1.6-2H6L2.4 .8L3.8 5L0 2.4L-3.8 5L-2.4 .8L-6-2H-1.6Z"/></svg>Étoile</span>
+            <span><svg class="symbole" viewBox="-7 -7 14 14" aria-hidden="true"><path d="M0-5.5L5.5 4.5H-5.5Z"/></svg>Delta</span>
+            <span><i class="pastille carre" style="background:var(--conforme)"></i>4 objectifs atteints</span>
+            <span><i class="pastille carre" style="background:var(--surface);border-color:var(--non-conforme)"></i>Au moins un manqué</span>
+          </div>
+          <p class="aide">Cliquez sur un symbole pour choisir cette constellation.</p>
+          <p class="detail-nuage"><span id="detail-nuage"></span> <button type="button" class="lien" id="afficher-point" hidden>Voir sur la carte</button></p>
+        </figcaption>
+      </figure>
+      <div class="defi-reponse">
+        <button type="button" class="bouton-secondaire" id="voir-reponse">Voir la réponse</button>
+        <p id="reponse-defi" hidden><strong id="texte-reponse"></strong> <button type="button" class="lien" id="afficher-reponse">Voir sur la carte</button></p>
+      </div>
+
+      <h2>Les quatre exemples</h2>
       <div class="defilement">
         <table class="tableau" id="tableau-comparaison"></table>
       </div>
+      <p class="aide">Les quatre exemples affrontent les mêmes semaines, avec les mêmes navires. Les écarts viennent donc des constellations, pas du hasard.</p>
     </section>
 
-    <!-- ===================== Onglet Hypothèses ===================== -->
+    <!-- ===================== Hypothèses ===================== -->
     <section id="vue-hypotheses" class="vue vue-texte" role="tabpanel" aria-labelledby="onglet-hypotheses" hidden>
-      <h2>Registre des hypothèses</h2>
-      <p class="aide">Les hypothèses à confirmer sont encore à valider avec l'utilisateur ou les équipes concernées.</p>
+      <h2>Ce que le simulateur suppose</h2>
+      <p id="scenario"></p>
+      <p>Un simulateur simplifie la réalité. Voici chaque simplification, d'où elle vient, et si elle doit encore être confirmée.</p>
       <div class="defilement">
         <table class="tableau" id="tableau-hypotheses"></table>
       </div>
     </section>
   </main>
 
+  <footer class="pied">Simulateur pédagogique. Toutes les données sont fictives : zone inventée, navires tirés au sort, constellations et coûts imaginaires.</footer>
+
+  <!-- Téléphone : bilan toujours visible en bas de l'écran, pendant que l'on bouge les réglages -->
+  <button type="button" id="bilan-fixe" class="bilan-fixe" aria-label="Voir les objectifs" hidden><span id="bilan-fixe-objectifs"></span> <span id="bilan-fixe-cout"></span></button>
+
+  <!-- Bulle de définition (une seule, déplacée par guide.js) -->
+  <div id="bulle" class="bulle" role="tooltip" hidden></div>
+
+  <!-- Visite guidée -->
+  <div id="visite" class="visite" role="dialog" aria-labelledby="visite-titre" aria-describedby="visite-texte" hidden>
+    <p class="visite-compteur" id="visite-compteur"></p>
+    <h2 id="visite-titre"></h2>
+    <p id="visite-texte" aria-live="polite"></p>
+    <button type="button" class="bouton-principal" id="visite-action" hidden></button>
+    <div class="visite-boutons">
+      <button type="button" class="lien" id="visite-passer">Fermer</button>
+      <button type="button" class="bouton-secondaire" id="visite-precedent">Précédent</button>
+      <button type="button" class="bouton-secondaire" id="visite-suivant">Suivant</button>
+    </div>
+  </div>
+
   <!-- Bibliothèques, servies par le site (voir externe/LISEZMOI.md) :
        d3 (carte, graphiques) et topojson (lecture du fond de carte) -->
   <script src="externe/d3.min.js"></script>
   <script src="externe/topojson-client.min.js"></script>
+  <!-- Scripts de la page, dans l'ordre où ils dépendent les uns des autres -->
+  <script src="textes.js"></script>
+  <script src="commun.js"></script>
+  <script src="reglages.js"></script>
+  <script src="carte.js"></script>
+  <script src="resultats.js"></script>
+  <script src="comprendre.js"></script>
+  <script src="guide.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

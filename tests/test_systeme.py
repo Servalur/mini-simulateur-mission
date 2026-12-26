@@ -28,7 +28,7 @@ def parametres_etoile() -> dict:
             "etalement_raan_deg": 180, "raan_origine_deg": 0,
         },
         "capteur": {"masque_elevation_deg": 10, "demi_angle_champ_deg": 50},
-        "hypotheses": ["H-001", "H-002", "H-003"],
+        "hypotheses": ["H-001", "H-002", "H-003", "H-016"],
     }
 
 

@@ -84,12 +84,19 @@ def ajouter_options_communes(parseur: argparse.ArgumentParser) -> None:
     parseur.add_argument("--hypotheses", type=Path, required=True, help="Registre des hypothèses YAML")
     parseur.add_argument("--tirages", type=int, default=None, help="Remplace le nombre de tirages du scénario")
     parseur.add_argument("--graine", type=int, default=None, help="Remplace la graine du scénario")
+    # Sans l'option, la valeur du fichier scénario est gardée (None)
+    parseur.add_argument("--navires-mobiles", action="store_true", default=None, help="Fait bouger les navires")
+    parseur.add_argument("--imprevus", action="store_true", default=None,
+                         help="Simule les pannes de satellites et les passages ratés")
 
 
 def charger_scenario_avec_options(args: argparse.Namespace) -> Scenario:
     """Charge le scénario et applique les éventuels remplacements de la ligne de commande."""
     # adapter_scenario garde la valeur du fichier quand l'option vaut None
-    return adapter_scenario(charger_scenario(args.scenario), n_tirages=args.tirages, graine=args.graine)
+    return adapter_scenario(
+        charger_scenario(args.scenario), n_tirages=args.tirages, graine=args.graine,
+        navires_mobiles=args.navires_mobiles, imprevus=args.imprevus,
+    )
 
 
 def main(arguments: list[str] | None = None) -> int:

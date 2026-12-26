@@ -182,6 +182,6 @@ def test_api_champs_inconnus_ignores_et_sans_effet():
 def test_prechauffage_remplit_le_cache_sans_enveloppe():
     api.prechauffer()
     for architecture in api.contexte()["architectures"].values():
-        assert api.cache_animations.lire(architecture.model_dump_json()) is not None
+        assert api.cache_animations.lire(api.ParametresAnimation(**architecture.model_dump()).model_dump_json()) is not None
         parametres = api.ParametresSimulation(**architecture.model_dump())
         assert api.cache_simulations.lire(parametres.model_dump_json()) is not None

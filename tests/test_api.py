@@ -5,6 +5,7 @@ sans lancer de serveur. Les simulations sont réduites à 3 tirages pour rester 
 """
 
 import csv
+import re
 from dataclasses import replace
 from pathlib import Path
 
@@ -151,10 +152,15 @@ def test_animation_rejoue_le_tirage_zero():
     assert donnees["date_debut"] == ligne["date_debut"]
     assert len(donnees["navires"]) == int(ligne["nombre_navires"])
 
-    # 24 h au pas de 60 s : 1 441 positions par satellite (bornes incluses), 12 satellites sur 4 plans
+    # Une semaine, 12 satellites sur 4 plans, tous en service
+    assert donnees["duree_h"] == 168
     assert len(donnees["satellites"]) == 12
-    assert all(len(s["lat"]) == len(s["lon"]) == 1441 for s in donnees["satellites"])
     assert sorted({s["plan"] for s in donnees["satellites"]}) == [0, 1, 2, 3]
+    assert not any(s["en_panne"] for s in donnees["satellites"])
+    # La trace commune couvre la semaine, même pour le satellite le plus en avance
+    fin_trace_min = (len(donnees["trace"]["lat"]) - 1) * donnees["pas_affichage_s"] / 60
+    assert len(donnees["trace"]["lat"]) == len(donnees["trace"]["lon"])
+    assert fin_trace_min >= 168 * 60 + max(s["decalage_min"] for s in donnees["satellites"])
 
     # Empreinte : le champ de ±50° limite (5,94°), pas le masque de 10° (14,42°)
     assert donnees["rayon_empreinte_deg"] == pytest.approx(5.9448, abs=1e-4)
@@ -180,6 +186,34 @@ def test_animation_acces_coherents():
     assert not dans_la_zone_vue(debut_trou) and not dans_la_zone_vue((debut_trou + fin_trou) / 2)
 
 
+def test_animation_navires_mobiles_et_imprevus():
+    """Avec les options, les navires ont une route ; la date et les positions de départ ne changent pas."""
+    fixes = client.post("/api/animation", json=ETOILE).json()
+    mobiles = client.post("/api/animation", json={**ETOILE, "navires_mobiles": True, "imprevus": True}).json()
+    assert fixes["date_debut"] == mobiles["date_debut"]
+    for fixe, mobile in zip(fixes["navires"], mobiles["navires"], strict=True):
+        assert len(fixe["etapes"]) == 1 and len(mobile["etapes"]) >= 2
+        assert fixe["etapes"][0][:3] == mobile["etapes"][0][:3]      # instant, latitude, longitude de départ
+        assert mobile["distance_km"] > fixe["distance_km"] == 0
+
+
+def test_options_changent_les_resultats_et_l_empreinte():
+    """Chaque combinaison d'options est une étude à part, avec sa propre empreinte."""
+    corps = {**ETOILE, "n_tirages": TIRAGES_TEST}
+    reponses = [client.post("/api/simuler", json={**corps, **options}).json() for options in
+                ({}, {"navires_mobiles": True}, {"imprevus": True}, {"navires_mobiles": True, "imprevus": True})]
+    assert len({r["empreinte"] for r in reponses}) == 4
+    assert len({tuple(r["tirages"]["trou_max_p95_h"]) for r in reponses}) == 4
+
+
+def test_cout_transmis():
+    """Étoile 12/4 à 520 km : 12 × 10 × 1,12 + 4 × 15 = 194,4 M€ fictifs."""
+    for chemin in ("/api/animation", "/api/simuler"):
+        cout = client.post(chemin, json={**ETOILE, "n_tirages": TIRAGES_TEST}).json()["architecture"]["cout"]
+        assert cout["total_meur"] == pytest.approx(194.4)
+        assert cout["satellites_meur"] + cout["lancements_meur"] == pytest.approx(cout["total_meur"])
+
+
 def test_animation_ignore_les_parametres_de_simulation():
     """La page envoie le même corps aux deux points d'entrée : tirages et délai sont ignorés ici."""
     reponse = client.post("/api/animation", json={**ETOILE, "n_tirages": 999, "delai_acces_h": 99})
@@ -198,5 +232,5 @@ def test_page_web_servie():
     reponse = client.get("/")
     assert reponse.status_code == 200
     assert "Simulateur de performance mission" in reponse.text
-    for fichier in ("app.js", "style.css"):
-        assert client.get(f"/{fichier}").status_code == 200
+    for fichier in re.findall(r'(?:src|href)="([\w./-]+)"', reponse.text):
+        assert client.get(f"/{fichier}").status_code == 200, fichier

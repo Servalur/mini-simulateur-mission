@@ -185,7 +185,7 @@ def jour_julien(date: datetime) -> float:
 def angle_rotation_terre(jj: np.ndarray | float) -> np.ndarray:
     """Angle de rotation de la Terre (ERA, IAU 2000), en rad, ramené dans [0, 2π[."""
     jours_depuis_j2000 = np.asarray(jj) - cst.JOUR_JULIEN_J2000
-    tours = 0.7790572732640 + 1.00273781191135448 * jours_depuis_j2000
+    tours = 0.7790572732640 + cst.TOURS_TERRE_PAR_JOUR * jours_depuis_j2000
     return 2 * np.pi * np.mod(tours, 1.0)
 
 
@@ -214,3 +214,72 @@ def vers_repere_terrestre(positions_inertielles: np.ndarray, date_debut: datetim
     sortie[..., 1] = -sin_t * x + cos_t * y
     sortie[..., 2] = z
     return sortie
+
+
+class PositionsTerrestres:
+    """Positions d'une constellation dans le repère terrestre, calculées à la demande.
+
+    vers_repere_terrestre fait tourner toutes les positions, à tous les instants. Or, pour
+    surveiller une zone, seuls comptent les instants où un satellite en est proche : quelques
+    pour cent du temps. Cette classe permet de trouver d'abord ces instants, puis de ne faire
+    tourner que les positions utiles. Le résultat est le même, le calcul bien plus court.
+
+    Paramètres
+    ----------
+    positions_inertielles : tableau (S, T, 3) en mètres
+    date_debut : date de début (UTC), qui fixe l'orientation de la Terre
+    t_s : instants en secondes depuis le début, tableau (T,)
+    """
+
+    def __init__(self, positions_inertielles: np.ndarray, date_debut: datetime, t_s: np.ndarray) -> None:
+        theta = angle_rotation_terre(jour_julien(date_debut) + t_s / 86400.0)
+        self._inertielles = positions_inertielles
+        self._cos, self._sin = np.cos(theta), np.sin(theta)
+
+    @classmethod
+    def depuis_tableau(cls, positions_ecef: np.ndarray) -> PositionsTerrestres:
+        """Même interface pour des positions (S, T, 3) déjà exprimées dans le repère terrestre."""
+        objet = cls.__new__(cls)
+        objet._inertielles = positions_ecef
+        objet._cos, objet._sin = np.ones(positions_ecef.shape[1]), np.zeros(positions_ecef.shape[1])
+        return objet
+
+    @property
+    def nombre_satellites(self) -> int:
+        """Nombre de satellites S."""
+        return self._inertielles.shape[0]
+
+    @property
+    def nombre_instants(self) -> int:
+        """Nombre d'instants T."""
+        return self._inertielles.shape[1]
+
+    def proximite(self, indice: int, direction: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Proximité d'un satellite avec une direction fixe par rapport à la Terre.
+
+        Plutôt que de faire tourner le satellite, on fait tourner la direction dans l'autre
+        sens : le produit scalaire est le même, pour deux fois moins d'opérations.
+
+        Paramètres
+        ----------
+        indice : numéro du satellite
+        direction : vecteur unitaire (3,) dans le repère terrestre
+
+        Retourne
+        --------
+        (projection, distance) : r_sat · direction et |r_sat| en mètres, tableaux (T,). Leur
+        rapport est le cosinus de l'angle, vu du centre de la Terre, entre les deux.
+        """
+        x, y, z = self._inertielles[indice].T
+        projection = (
+            x * (self._cos * direction[0] - self._sin * direction[1])
+            + y * (self._sin * direction[0] + self._cos * direction[1])
+            + z * direction[2]
+        )
+        return projection, np.sqrt(x * x + y * y + z * z)
+
+    def positions(self, indice: int, instants: np.ndarray) -> np.ndarray:
+        """Positions terrestres (K, 3) en mètres d'un satellite, aux K instants demandés (indices)."""
+        x, y, z = self._inertielles[indice][instants].T
+        cos_t, sin_t = self._cos[instants], self._sin[instants]
+        return np.column_stack((cos_t * x + sin_t * y, -sin_t * x + cos_t * y, z))

@@ -103,6 +103,8 @@ def ecrire_rapport_markdown(
     ajout(f"- **Système évalué** : {systeme.nom} ({systeme.resume})")
     ajout(f"- **Monte Carlo** : {scenario.n_tirages} tirages, pas de {nombre_fr(scenario.pas_s, 0)} s, "
           f"fenêtre de {nombre_fr(scenario.duree_h, 0)} h")
+    ajout(f"- **Options** : navires {'en mouvement' if scenario.navires_mobiles else 'immobiles'}, "
+          f"imprévus {'simulés' if scenario.imprevus else 'non simulés'}")
     ajout(f"- **Graine** : {scenario.graine} · **Empreinte de configuration** : `{empreinte}`")
     ajout(f"- **Généré le** : {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC\n")
 
@@ -149,10 +151,14 @@ def ecrire_rapport_markdown(
     ajout("")
 
     # --- Limites ---
-    ajout("## Limites du modèle (version 0.1)\n")
-    ajout("- Géométrie seule : un passage visible compte comme une détection (pas de bilan de liaison).")
+    ajout("## Limites du modèle\n")
+    if scenario.imprevus:
+        ajout("- Détection simplifiée : probabilité fixe par passage (pas de bilan de liaison).")
+    else:
+        ajout("- Géométrie seule : un passage visible compte comme une détection (pas de bilan de liaison).")
     ajout("- Orbites circulaires, dérive J2 seule ; pas de traînée ni de maintien à poste.")
-    ajout("- Navires immobiles, répartis uniformément ; pas de densité de trafic réelle.")
+    ajout(f"- Navires {'aux trajets tirés au hasard' if scenario.navires_mobiles else 'immobiles'}, "
+          "répartis uniformément au départ ; pas de densité de trafic réelle.")
     ajout("- Pas de segment sol : la latence de livraison n'est pas évaluée.")
     ajout("- Discrétisation temporelle : les accès plus courts que le pas de temps peuvent être manqués.\n")
 

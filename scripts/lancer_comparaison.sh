@@ -3,7 +3,7 @@
 # Lance l'étude de compromis entre les quatre architectures d'exemple.
 #
 # Usage, depuis la racine du dépôt :
-#     ./scripts/lancer_comparaison.sh          # 200 tirages, comme dans le scénario (≈ 2 min)
+#     ./scripts/lancer_comparaison.sh          # 200 tirages, comme dans le scénario (≈ 10 s)
 #     ./scripts/lancer_comparaison.sh 20       # 20 tirages, pour un essai rapide
 #
 # Résultats : resultats/comparaison/comparaison.md, plus un sous-dossier par

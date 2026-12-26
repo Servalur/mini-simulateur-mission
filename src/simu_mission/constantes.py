@@ -15,3 +15,7 @@ J2 = 1.08263e-3                      # coefficient zonal J2 : effet de l'aplatis
 ANNEE_TROPIQUE_S = 365.2421897 * 86400.0  # durée d'une année tropique (s), utile pour l'héliosynchronisme
 JOUR_JULIEN_J2000 = 2451545.0             # jour julien de l'époque de référence J2000.0
 JOUR_JULIEN_EPOQUE_UNIX = 2440587.5       # jour julien du 1er janvier 1970 à 0 h UTC
+TOURS_TERRE_PAR_JOUR = 1.00273781191135448  # rotation de la Terre par rapport aux étoiles (IAU 2000)
+
+# --- Navires -------------------------------------------------------------------
+NOEUD_M_S = 1852.0 / 3600.0          # un nœud = un mille marin (1 852 m) par heure (m/s)

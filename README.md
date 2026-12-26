@@ -17,12 +17,25 @@ Il reproduit, en simplifié, la démarche d'un simulateur mission :
 
 ## Voir la simulation dans le navigateur
 
-**[Ouvrir la démonstration en ligne](https://servalur.github.io/mini-simulateur-mission/)** : carte animée
-sur 24 h, verdicts des exigences, convergence du Monte Carlo et comparaison des quatre
-architectures ci-dessous. Les résultats sont calculés à l'avance ; rien à installer.
+**[Ouvrir la démonstration en ligne](https://servalur.github.io/mini-simulateur-mission/)** : rien à
+installer. Une visite guidée d'une minute présente les idées principales, puis on règle sa
+constellation avec des curseurs et on voit aussitôt si les objectifs sont atteints.
 
-La même page existe en version interactive, avec des curseurs pour régler librement
-l'architecture (satellites, plans, altitude, champ de l'antenne…). Elle se lance en local :
+- **Simulateur** : carte animée sur une semaine, zone verte quand elle est surveillée et rouge
+  quand elle ne l'est plus, navires que l'on peut choisir et suivre un par un, objectifs en
+  vert ou en rouge, coût fictif de la constellation.
+- **Conditions** : navires immobiles ou en mouvement, avec ou sans imprévus (satellites en
+  panne, passages ratés).
+- **Comprendre** : à quoi servent plusieurs satellites, différence entre Walker étoile et Walker
+  delta (schémas animés), vocabulaire.
+- **Monte Carlo** : de quel côté de la limite tombe chaque semaine simulée, et a-t-on simulé
+  assez de semaines pour conclure.
+- **Comparaison** : coût et plus long trou de 176 constellations, pour chercher la moins chère
+  qui suffit.
+
+Ces 176 constellations sont calculées à l'avance, chacune dans quatre conditions : bouger un
+curseur ne fait que lire un fichier. La même page peut aussi calculer en direct, avec des
+réglages libres (champ de l'antenne, masque, délai utile, nombre de tirages…). Elle se lance en local :
 
 ```bash
 pip install -e ".[web]"
@@ -70,6 +83,7 @@ mini-simulateur-mission/
 │   ├── systeme_*.yaml               #   les SOLUTIONS évaluées : constellation et capteur
 │   ├── exigences.yaml               #   les EXIGENCES : métrique, seuil, confiance, méthode
 │   ├── hypotheses.yaml              #   le REGISTRE des hypothèses (source, statut)
+│   ├── couts.yaml                   #   barème de coûts, fictif, pour comparer les solutions
 │   └── zones/zone_fictive_atlantique.geojson
 ├── src/simu_mission/
 │   ├── constantes.py                # constantes physiques (WGS84, J2, temps)
@@ -78,6 +92,9 @@ mini-simulateur-mission/
 │   ├── scenario.py                  # chargement du besoin, tirages équirépartis en surface
 │   ├── visibilite.py                # masque d'élévation et champ de l'antenne
 │   ├── revisite.py                  # accès, revisite, trou maximal, temps de réponse
+│   ├── navires.py                   # option : route de chaque navire en mouvement
+│   ├── imprevus.py                  # option : satellites en panne et passages ratés
+│   ├── cout.py                      # coût fictif d'une constellation
 │   ├── monte_carlo.py               # boucle de tirages reproductibles
 │   ├── statistiques.py              # Clopper-Pearson et bootstrap
 │   ├── verification.py              # verdict à trois états et marge
@@ -86,12 +103,12 @@ mini-simulateur-mission/
 │   ├── cli.py                       # évaluation d'une architecture
 │   ├── comparer.py                  # étude de compromis entre architectures
 │   ├── empreinte.py                 # empreinte SHA-256 de la configuration
-│   ├── animation.py                 # traces au sol et accès sur 24 h, pour la carte
+│   ├── animation.py                 # une semaine de trajectoires, de routes et d'accès, pour la carte
 │   ├── api.py                       # API web (FastAPI) : traduit, ne calcule rien
 │   ├── protection.py                # limites de calcul pour un site public
 │   └── web/                         # page de l'interface (d3), sans aucun calcul ni appel extérieur
 ├── scripts/exporter_vitrine.py      # démonstration en ligne : résultats précalculés
-├── tests/                           # 102 tests, dont des valeurs de référence connues
+├── tests/                           # 143 tests, dont des valeurs de référence connues
 └── exemples/comparaison/            # résultats de l'étude ci-dessus
 ```
 
@@ -109,7 +126,7 @@ Python 3.10 ou plus récent. Trois commandes suffisent :
 git clone https://github.com/Servalur/mini-simulateur-mission.git
 cd mini-simulateur-mission
 ./scripts/installer.sh            # environnement isolé + dépendances + tests
-./scripts/lancer_comparaison.sh   # étude complète (≈ 2 min), ou « … 20 » pour 20 tirages
+./scripts/lancer_comparaison.sh   # étude complète (≈ 10 s), ou « … 20 » pour 20 tirages
 ```
 
 Pour récupérer les dernières modifications plus tard : `git pull`.
@@ -135,7 +152,7 @@ python -m simu_mission \
     --sortie resultats/etoile_12_4
 ```
 
-**Comparer plusieurs architectures** (environ 30 s par architecture de 12 satellites) :
+**Comparer plusieurs architectures** (quelques secondes par architecture) :
 
 ```bash
 python -m simu_mission.comparer \
@@ -147,12 +164,14 @@ python -m simu_mission.comparer \
     --sortie resultats/comparaison
 ```
 
-Options utiles : `--tirages 20` pour un essai rapide, `--graine 123` pour changer de tirages.
+Options utiles : `--tirages 20` pour un essai rapide, `--graine 123` pour changer de tirages,
+`--navires-mobiles` pour faire bouger les navires, `--imprevus` pour simuler des pannes et des
+passages ratés.
 
 **Produire la démonstration en ligne** (faite automatiquement à chaque envoi sur `main`) :
 
 ```bash
-python scripts/exporter_vitrine.py               # ajouter « --tirages 20 » pour un essai rapide
+python scripts/exporter_vitrine.py               # environ 20 min ; « --tirages 10 » pour un essai (1 min)
 python -m http.server 8032 --directory site      # puis ouvrir http://localhost:8032
 ```
 
@@ -174,16 +193,18 @@ Une étude répète le même scénario un grand nombre de fois (200 par défaut)
 | Date de début de la fenêtre | Elle fixe l'orientation de la Terre sous la constellation, donc l'heure et la position des passages |
 | Nombre de navires et positions dans la zone | Le résultat ne doit pas dépendre d'un placement particulier |
 | Instant où chaque navire devient intéressant | Pour l'exigence « vu dans le délai » : un essai de Bernoulli par navire |
+| Route de chaque navire (option) | Vérifier que supposer les navires immobiles ne fausse pas le résultat |
+| Satellites en panne et passages ratés (option) | Une constellation sans marge ne résiste pas à un imprévu |
 
 Pour un tirage donné, tout le reste est déterministe : orbites, visibilité, métriques.
 Les 200 résultats sont ensuite agrégés en une **estimation** et un **intervalle de confiance**,
 qui fondent le verdict de chaque exigence.
 
-Pour l'instant, seul l'aléa géométrique est simulé. Une constellation héliosynchrone
+Sans les options, seul l'aléa géométrique est simulé. Une constellation héliosynchrone
 reproduit presque le même motif chaque jour, donc les tirages diffèrent peu et les intervalles
-sont très étroits. La méthode prendra tout son poids avec les modules suivants, qui ajoutent
-des phénomènes réellement aléatoires : activité intermittente des radars, bruit de mesure,
-dérive des émetteurs, pannes de stations.
+sont très étroits. Les imprévus changent la donne : les semaines ne se ressemblent plus, et la
+même constellation étoile 12/4/1 passe de quatre objectifs atteints à deux. La méthode prendra
+tout son poids avec les modules suivants : bruit de mesure, dérive des émetteurs, pannes de stations.
 
 Pour la géométrie seule, une alternative classique est un balayage déterministe (grille de
 points × pas de temps). Le Monte Carlo a été retenu parce qu'il accueille ces nouveaux aléas
@@ -235,9 +256,12 @@ Deux méthodes d'intervalle :
 
 ## Limites actuelles
 
-- Géométrie seule : un passage visible vaut une détection (pas de bilan de liaison).
+- Pas de bilan de liaison : un passage visible vaut une détection, sauf avec l'option « imprévus »,
+  où la probabilité de détection est fixée d'avance et non calculée.
 - Pas de traînée, pas de maintien à poste, orbites strictement circulaires.
-- Navires immobiles et répartis uniformément.
+- Navires répartis uniformément, immobiles par défaut. En mouvement, ils suivent des trajets
+  tirés au sort, qui n'imitent aucune activité de pêche réelle.
+- Coûts inventés : ils servent à classer des constellations, pas à les chiffrer.
 - Pas de segment sol : la latence de livraison n'est pas évaluée.
 - Pas de temps : les accès plus courts que 30 s peuvent être manqués.
 
@@ -245,7 +269,7 @@ Deux méthodes d'intervalle :
 
 | Version | Contenu |
 |---|---|
-| 0.2 | **Interface web** : carte animée, verdicts en direct, démonstration en ligne (en cours) |
+| 0.2 | **Interface web** : carte animée, suivi d'un navire, objectifs en direct, explications, démonstration en ligne |
 | 0.3 | Module **détection RF** : bilan de liaison, diagramme du radar, probabilité de détection |
 | 0.4 | Module **géolocalisation** Doppler mono-passage, ellipses d'erreur, courbe en baignoire |
 | 0.5 | Module **segment sol** : fenêtres de contact, mémoire de bord, latence de livraison |

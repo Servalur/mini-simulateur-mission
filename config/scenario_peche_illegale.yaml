@@ -17,6 +17,11 @@ zone:
 navires:
   # Nombre de navires présents dans la zone : tiré uniformément dans [min, max] à chaque tirage
   nombre: [30, 60]
+  # Option « navires en mouvement », désactivée par défaut : chaque navire enchaîne des trajets
+  # en ligne droite vers des destinations tirées au hasard dans la zone (H-013)
+  mouvement:
+    actif: false
+    vitesse_noeuds: [2, 12]   # vitesse tirée au hasard à chaque trajet : de la pêche lente au transit
 
 periode:
   # La date de début est tirée au hasard dans cet intervalle à chaque tirage.
@@ -28,9 +33,15 @@ periode:
 cas_usage:
   delai_acces_h: 3      # délai utile pour l'utilisateur : le navire doit être vu dans ce délai
 
+# Option « imprévus », désactivée par défaut
+imprevus:
+  actif: false
+  probabilite_panne_satellite: 0.05     # un satellite sur vingt hors service pendant la semaine (H-015)
+  probabilite_detection_passage: 0.90   # un passage sur dix ne repère pas le navire (H-014)
+
 simulation:
   n_tirages: 200        # nombre de tirages Monte Carlo
   pas_s: 30             # pas de temps (s) : un passage à 500 km dure quelques minutes
   graine: 20261219      # graine aléatoire : rend toute l'étude reproductible à l'identique
 
-hypotheses: [H-010, H-011, H-012]
+hypotheses: [H-010, H-011, H-012, H-013, H-014, H-015]

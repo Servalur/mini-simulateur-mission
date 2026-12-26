@@ -2,11 +2,12 @@
    Présentation de l'interface du simulateur.
 
    Principe : une couleur par signification, définie une seule fois ci-dessous.
-   - encre, papier, océan, terre : le fond de carte et le texte ;
-   - conforme, non conforme, indéterminé : les trois états d'un verdict ;
-   - vu, vu récemment, ancien : l'âge de l'information sur un navire ;
-   - les plans orbitaux reçoivent des teintes bleu-violet (calculées dans app.js),
-     choisies pour ne jamais se confondre avec les couleurs de verdict.
+   - vert : du bon côté de la limite, ou surveillé en ce moment ;
+   - rouge : du mauvais côté de la limite, ou perdu de vue trop longtemps ;
+   - ambre : impossible de trancher ;
+   - bleu-violet : les orbites (teintes calculées dans commun.js), pour ne jamais se
+     confondre avec un verdict.
+   Un symbole ou un mot accompagne toujours le vert et le rouge.
    =========================================================================== */
 
 /* Police Atkinson Hyperlegible Next : conçue pour la lisibilité, y compris sur petit écran.
@@ -20,24 +21,29 @@
 
 :root {
   /* Fond et texte */
-  --encre: #18293a;            /* texte, traits, seuils */
+  --encre: #18293a;            /* texte, traits, limites */
   --encre-douce: #4d5d6c;      /* textes secondaires */
   --papier: #eef2f4;           /* fond de page */
   --surface: #ffffff;          /* panneaux */
   --filet: #d3dbe1;            /* séparations */
   --ocean: #d6e2ea;
   --terre: #c9cbc2;
+  --action: #2b63ab;           /* boutons d'action, liens, élément mis en avant */
 
-  /* Verdicts */
+  /* Verdicts : couleur franche (texte, traits) et fond clair */
   --conforme: #1e7a4d;
+  --conforme-clair: #dcf0e4;
   --non-conforme: #b42318;
-  --indetermine: #a35c00;
-  --conforme-clair: #e3f1e9;   /* côté acceptable d'une jauge */
+  --non-conforme-clair: #fae1dd;
+  --indetermine: #8f5000;
+  --indetermine-clair: #fbecd2;
 
-  /* Âge de l'information sur un navire (spécification : vert vif, vert clair, gris) */
+  /* Âge de l'information sur un navire ou une case de la zone */
   --vu: #12b85a;
-  --vu-recent: #9ed9b3;
-  --ancien: #9aa4ac;
+  --vu-recent: #a9dfbc;
+  --perime: #ee9a8c;
+  --jamais-vu: #ffffff;
+  --panne: #7d868e;
 
   /* Typographie : une seule famille, chiffres de même largeur pour les valeurs */
   --police: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
@@ -45,7 +51,7 @@
   --taille-petite: 0.875rem;
   --taille-titre: 1.375rem;
 
-  --rayon: 6px;                /* arrondi des panneaux ; les jauges restent nettes */
+  --rayon: 6px;                /* arrondi des panneaux ; les graphiques restent nets */
   --espace: 1rem;
 }
 
@@ -53,6 +59,9 @@
 
 /* Un élément marqué « hidden » reste caché même si une règle lui donne un display (grid, flex…) */
 [hidden] { display: none !important; }
+
+/* Texte lu par les lecteurs d'écran, mais invisible */
+.cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 body {
   margin: 0;
@@ -64,119 +73,134 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-h1, h2 { line-height: 1.2; margin: 0; }
-h1 { font-size: var(--taille-titre); font-weight: 700; }
+h1, h2, h3 { line-height: 1.2; margin: 0; }
+h1 { font-size: 1rem; font-weight: 600; color: var(--encre-douce); }
 h2 { font-size: 1.0625rem; font-weight: 700; margin-bottom: 0.75rem; }
+h3 { font-size: 1rem; font-weight: 700; }
+figure { margin: 0; }
 
 /* Focus clavier toujours visible */
 :focus-visible { outline: 3px solid #2e6fd1; outline-offset: 2px; }
 
 /* --------------------------------------------------------------------------
+   Boutons, liens et champs communs
+   -------------------------------------------------------------------------- */
+button, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+
+.bouton-principal, .bouton-secondaire { border-radius: 4px; padding: 0.55rem 0.9rem; font-weight: 600; }
+.bouton-principal { width: 100%; border: 1px solid var(--action); background: var(--action); color: var(--surface); }
+.bouton-principal:disabled { opacity: 0.55; cursor: progress; }
+.bouton-secondaire { border: 1px solid var(--action); background: var(--surface); color: var(--action); }
+.bouton-secondaire:hover { background: #eaf1fa; }
+
+/* Bouton présenté comme un lien, à l'intérieur d'un texte */
+.lien { border: none; background: none; padding: 0; color: var(--action); text-decoration: underline; text-underline-offset: 2px; font-size: inherit; text-align: left; }
+
+/* « ? » qui ouvre une définition. La zone de clic déborde du rond, pour les doigts. */
+.definition {
+  position: relative;
+  width: 1.2rem;
+  height: 1.2rem;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--encre-douce);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--encre-douce);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: 0.1em;
+}
+.definition::after { content: ""; position: absolute; inset: -0.6rem; }
+.definition:hover { background: var(--encre); color: var(--surface); }
+/* Mot du texte qui ouvre une définition */
+.terme { border: none; background: none; padding: 0; font-weight: 600; text-decoration: underline dotted; text-underline-offset: 3px; }
+
+select {
+  font-size: var(--taille-petite);
+  padding: 0.35rem 0.4rem;
+  border: 1px solid var(--filet);
+  border-radius: 4px;
+  background: var(--surface);
+}
+input[type="range"] { width: 100%; min-width: 0; margin: 0.35rem 0 0; accent-color: var(--action); }
+input[type="checkbox"] { accent-color: var(--action); width: 1.1rem; height: 1.1rem; flex: none; margin: 0; }
+
+.aide { margin: 0.25rem 0 0; font-size: var(--taille-petite); color: var(--encre-douce); }
+
+/* --------------------------------------------------------------------------
    En-tête et onglets
    -------------------------------------------------------------------------- */
-.entete {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: var(--espace);
-  flex-wrap: wrap;
-  padding: 1rem 1.25rem 0.5rem;
-}
-.sous-titre { margin: 0.25rem 0 0; color: var(--encre-douce); }
-.mention { margin: 0; font-size: var(--taille-petite); color: var(--encre-douce); max-width: 32rem; }
+.entete { display: flex; justify-content: space-between; align-items: center; gap: var(--espace); padding: 0.9rem 1.25rem 0.6rem; }
+.mission { margin: 0.15rem 0 0; font-size: var(--taille-titre); font-weight: 700; line-height: 1.25; max-width: 60rem; }
+.entete .bouton-secondaire { flex: none; }
 
-.onglets {
-  display: flex;
-  gap: 0.25rem;
-  padding: 0 1.25rem;
-  border-bottom: 1px solid var(--filet);
-  overflow-x: auto;
-}
+.onglets { display: flex; gap: 0.25rem; padding: 0 1.25rem; border-bottom: 1px solid var(--filet); overflow-x: auto; }
 .onglets button {
-  font: inherit;
   background: none;
   border: none;
   border-bottom: 3px solid transparent;
   padding: 0.6rem 0.75rem;
   color: var(--encre-douce);
-  cursor: pointer;
   white-space: nowrap;
 }
-.onglets button[aria-selected="true"] { color: var(--encre); border-bottom-color: var(--encre); font-weight: 600; }
+.onglets button:focus-visible { outline-offset: -3px; }
+.onglets button[aria-selected="true"] { color: var(--encre); border-bottom-color: var(--action); font-weight: 600; }
 
 /* --------------------------------------------------------------------------
-   Disposition de la vue principale : paramètres | carte | verdicts
+   Disposition du simulateur : réglages | carte | objectifs
    -------------------------------------------------------------------------- */
 .vue-carte {
   display: grid;
-  grid-template-columns: 17rem minmax(0, 1fr) 19rem;
+  grid-template-columns: 16.5rem minmax(0, 1fr) 19.5rem;
   grid-template-areas: "parametres centre verdicts";
   gap: var(--espace);
   padding: var(--espace) 1.25rem 1.5rem;
   align-items: start;
 }
-.panneau {
-  background: var(--surface);
-  border: 1px solid var(--filet);
-  border-radius: var(--rayon);
-  padding: 1rem;
-}
+.panneau { background: var(--surface); border: 1px solid var(--filet); border-radius: var(--rayon); padding: 1rem; }
 /* Chaque bloc est placé par son nom de zone : la disposition change selon la largeur d'écran */
 .parametres { grid-area: parametres; }
-.centre { grid-area: centre; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+.centre { grid-area: centre; display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
 .verdicts { grid-area: verdicts; }
 
 /* --------------------------------------------------------------------------
-   Formulaire des paramètres
+   Réglages
    -------------------------------------------------------------------------- */
-.champ { margin: 0 0 0.9rem; border: none; padding: 0; }
-.champ label, .champ legend { display: flex; justify-content: space-between; gap: 0.5rem; font-weight: 600; font-size: var(--taille-petite); }
-.champ legend { margin-bottom: 0.35rem; }
-.champ output { font-weight: 400; color: var(--encre); }
-.champ select, .champ input[type="range"] { width: 100%; }
-.champ select {
-  font: inherit;
-  font-size: var(--taille-petite);
-  padding: 0.35rem 0.4rem;
-  margin-top: 0.25rem;
-  border: 1px solid var(--filet);
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--encre);
-}
-.champ.en-ligne { display: flex; align-items: center; gap: 0.5rem; margin: 0; }
-.champ.en-ligne select { width: auto; margin: 0; }
-input[type="range"] { accent-color: var(--encre); margin: 0.35rem 0 0; }
-label.case { justify-content: flex-start; font-weight: 400; margin-top: 0.3rem; cursor: pointer; }
+.champ { margin: 0 0 1rem; border: none; padding: 0; min-width: 0; }
+.champ > label { display: block; font-weight: 600; font-size: var(--taille-petite); }
+.champ > select { width: 100%; margin-top: 0.25rem; }
+/* Intitulé d'un réglage : nom, « ? », et la valeur à droite */
+.intitule { display: flex; align-items: center; gap: 0.4rem; width: 100%; padding: 0; font-weight: 600; font-size: var(--taille-petite); }
+.intitule output { margin-left: auto; font-size: 1rem; font-weight: 700; }
+fieldset .intitule { margin-bottom: 0.35rem; }
 
-/* Choix du motif : deux options côte à côte */
-.bascule { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--filet); border-radius: 4px; overflow: hidden; }
-.bascule label { justify-content: center; font-weight: 400; padding: 0.4rem 0.3rem; cursor: pointer; text-align: center; }
+.option { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.5rem; }
+.case { display: inline-flex; align-items: center; gap: 0.45rem; font-size: var(--taille-petite); cursor: pointer; }
+
+/* Choix étoile ou delta : deux options côte à côte, avec leur dessin */
+.bascule { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--encre-douce); border-radius: 4px; overflow: hidden; }
+.bascule label { display: flex; align-items: center; justify-content: center; gap: 0.4rem; padding: 0.45rem 0.3rem; font-size: var(--taille-petite); cursor: pointer; }
+.bascule svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 .bascule input { position: absolute; opacity: 0; pointer-events: none; }
 .bascule label:has(input:checked) { background: var(--encre); color: var(--surface); font-weight: 600; }
+.bascule label:has(input:disabled) { opacity: 0.45; cursor: default; }
 .bascule label:has(input:focus-visible) { outline: 3px solid #2e6fd1; outline-offset: -3px; }
 
-.aide { margin: 0.25rem 0 0; font-size: var(--taille-petite); color: var(--encre-douce); }
-.etat { min-height: 1.4em; margin: 0.5rem 0 0; font-size: var(--taille-petite); }
-.etat.erreur { color: var(--non-conforme); }
+#reglages-avances summary, .technique summary { cursor: pointer; font-weight: 600; font-size: var(--taille-petite); }
+#reglages-avances[open] summary { margin-bottom: 0.75rem; }
+#reglages-avances .option { margin-bottom: 0.9rem; }
 
-.bouton-principal {
-  width: 100%;
-  font: inherit;
-  font-weight: 700;
-  padding: 0.65rem;
-  border: none;
-  border-radius: 4px;
-  background: var(--encre);
-  color: var(--surface);
-  cursor: pointer;
-}
-.bouton-principal:disabled { opacity: 0.55; cursor: progress; }
+.etat { margin: 0.5rem 0 0; font-size: var(--taille-petite); }
+.etat:empty { display: none; }
+.etat.erreur { color: var(--non-conforme); font-weight: 600; }
 
 /* --------------------------------------------------------------------------
    Carte
    -------------------------------------------------------------------------- */
-.carte { position: relative; margin: 0; }
+.carte { position: relative; }
 #svg-carte {
   display: block;
   width: 100%;
@@ -185,161 +209,313 @@ label.case { justify-content: flex-start; font-weight: 400; margin-top: 0.3rem; 
   border-radius: var(--rayon);
   border: 1px solid var(--filet);
   touch-action: none;               /* le glisser du doigt déplace la carte, pas la page */
+  cursor: grab;
 }
 .terre { fill: var(--terre); }
 .graticule { fill: none; stroke: #ffffff; stroke-opacity: 0.6; }
 .zone { fill: none; stroke: var(--encre); stroke-width: 1.5; stroke-dasharray: 6 4; }
-.trace { fill: none; stroke-width: 1.6; stroke-linecap: round; }
-.empreinte { stroke-width: 1.2; fill-opacity: 0.14; }
+.case-zone { fill-opacity: 0.62; }
+.trace { fill: none; stroke-width: 1.4; stroke-opacity: 0.75; stroke-linecap: round; }
+.empreinte { stroke-width: 1.4; fill-opacity: 0.12; }
 .satellite { stroke: var(--surface); stroke-width: 1.5; }
-.navire { stroke: var(--encre); stroke-width: 0.8; }
-.navire.jamais-vu { fill: var(--surface); stroke: var(--ancien); }
+.navire { stroke: var(--encre); stroke-width: 1.4; }
+.route { fill: none; stroke: var(--encre); stroke-width: 1.6; stroke-dasharray: 3 3; }
+.repere-route { fill: var(--vu); stroke: var(--encre); stroke-width: 0.8; }
+.selection circle { fill: none; stroke: var(--encre); stroke-width: 2.5; }
+.selection text { font-weight: 700; fill: var(--encre); stroke: var(--surface); paint-order: stroke; }
+.selection { pointer-events: none; }
 /* Les traits gardent leur épaisseur quel que soit le zoom */
 #svg-carte path, #svg-carte circle { vector-effect: non-scaling-stroke; }
 
 .commandes-carte { position: absolute; top: 0.5rem; right: 0.5rem; display: flex; gap: 0.25rem; }
-.commandes-carte button, .bouton-lecture {
-  font: inherit;
-  font-size: var(--taille-petite);
-  padding: 0.3rem 0.65rem;
-  border: 1px solid var(--filet);
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--encre);
-  cursor: pointer;
-}
+.commandes-carte button, .bouton-lecture { font-size: var(--taille-petite); padding: 0.35rem 0.7rem; border: 1px solid var(--filet); border-radius: 4px; background: var(--surface); }
 
 /* Légendes : pastilles de couleur suivies d'un texte court */
-.legende { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin: 0.4rem 0 0; font-size: var(--taille-petite); color: var(--encre-douce); }
+.legende { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0.4rem 0 0; font-size: var(--taille-petite); color: var(--encre-douce); }
 .legende span { display: inline-flex; align-items: center; gap: 0.35rem; }
-.pastille { width: 0.75rem; height: 0.75rem; border-radius: 50%; display: inline-block; border: 1px solid var(--encre); }
-.pastille.trait { width: 1.1rem; height: 0; border-radius: 0; border-width: 2px 0 0; }
-.pastille.pointilles { width: 1.1rem; height: 0; border-radius: 0; border-width: 2px 0 0; border-style: dashed; }
-.pastille.hachures { border-radius: 2px; background: repeating-linear-gradient(135deg, var(--encre) 0 2px, transparent 2px 5px); }
+.pastille { width: 0.8rem; height: 0.8rem; flex: none; border-radius: 50%; display: inline-block; border: 1px solid var(--encre); }
+.pastille.cercle { background: #2b63ab22; border-color: #2b63ab; }
+.pastille.carre { border-radius: 2px; }
+.pastille.hachures { background: repeating-linear-gradient(135deg, var(--non-conforme) 0 2px, var(--non-conforme-clair) 2px 5px); }
 
 /* --------------------------------------------------------------------------
-   Lecture de l'animation et chronogramme
+   Lecture de l'animation, navire suivi, calendrier
    -------------------------------------------------------------------------- */
-.lecture { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.5rem 0.75rem; }
-#curseur-temps { width: 100%; min-width: 0; margin: 0; }
+.lecture { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.35rem 0.75rem; }
+#curseur-temps { margin: 0; }
 .bouton-lecture { min-width: 5.5rem; font-weight: 600; }
-.lecture select { font: inherit; font-size: var(--taille-petite); padding: 0.3rem; border: 1px solid var(--filet); border-radius: 4px; background: var(--surface); color: var(--encre); }
 .horloge { grid-column: 1 / -1; margin: 0; font-size: var(--taille-petite); color: var(--encre-douce); }
+.horloge strong { color: var(--encre); }
 
-.chronogramme { margin: 0; }
-#svg-chrono { display: block; width: 100%; height: 76px; cursor: pointer; touch-action: none; }
-.chrono-fond { fill: var(--surface); stroke: var(--filet); }
-.chrono-vu { fill: var(--vu); }
-.chrono-trou { fill: url(#hachures); stroke: var(--encre); stroke-width: 1; }
-.chrono-texte { font-size: 12px; fill: var(--encre-douce); }
-.chrono-curseur { stroke: var(--encre); stroke-width: 2; }
+.navire-choix { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; font-size: var(--taille-petite); }
+.navire-choix label { font-weight: 600; }
+.navire-choix .a-droite { margin-left: auto; }
+.panneau.navire { padding: 0.75rem 1rem; }
+.navire-entete { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; margin: 0.6rem 0; font-size: var(--taille-petite); }
+.navire-etat { margin: 0; padding: 0.2rem 0.6rem; border-radius: 4px; border: 1px solid var(--encre); font-size: 1rem; font-weight: 700; }
+.navire-etat.vu { background: var(--vu); }
+.navire-etat.recent { background: var(--vu-recent); }
+.navire-etat.perime { background: var(--perime); }
+#navire-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.5rem 1rem; margin: 0; font-size: var(--taille-petite); }
+#navire-details dt { color: var(--encre-douce); }
+#navire-details dd { margin: 0; font-weight: 600; }
+
+#svg-calendrier { display: block; width: 100%; margin-top: 0.4rem; cursor: pointer; touch-action: pan-y; }
+.calendrier h3 { font-size: var(--taille-petite); }
+.calendrier-fond { fill: var(--surface); stroke: var(--filet); }
+.calendrier-vu { fill: var(--vu); }
+.calendrier-trou { fill: url(#hachures); fill-opacity: 0.55; stroke: var(--non-conforme); stroke-width: 1; }
+.calendrier-jour { font-size: 12px; fill: var(--encre-douce); }
+.calendrier-repere { stroke: var(--encre); stroke-width: 2.5; }
 .axe text { font-family: var(--police); font-size: 11px; fill: var(--encre-douce); }
 .axe path, .axe line { stroke: var(--filet); }
 
 /* --------------------------------------------------------------------------
-   Verdicts : une jauge par exigence
-   La jauge montre l'intervalle de confiance face au seuil ; le côté acceptable
-   du seuil est teinté. C'est la règle de décision à trois états rendue visible.
+   Objectifs : une carte verte, rouge ou ambre par objectif
    -------------------------------------------------------------------------- */
-.liste-verdicts { list-style: none; margin: 0.75rem 0 0; padding: 0; display: flex; flex-direction: column; }
-.verdict { padding: 0.75rem 0 0.8rem 0.75rem; border-left: 4px solid var(--filet); border-top: 1px solid var(--filet); }
-.verdict:first-child { border-top: none; }
-.verdict.conforme { border-left-color: var(--conforme); }
-.verdict.non-conforme { border-left-color: var(--non-conforme); }
-.verdict.indetermine { border-left-color: var(--indetermine); }
-.verdict-titre { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
-.verdict-id { font-weight: 700; }
-.verdict-statut { font-weight: 700; font-size: var(--taille-petite); }
+.bilan { margin: 0; padding: 0.6rem 0.75rem; border-radius: 4px; font-size: 1.125rem; line-height: 1.25; }
+.bilan.conforme { background: var(--conforme); color: var(--surface); }
+.bilan.non-conforme { background: var(--non-conforme-clair); color: var(--non-conforme); }
+.bilan:empty { display: none; }
+.cout { margin: 0.75rem 0 0; }
+.cout p:first-child { margin: 0; }
+.cout-total { font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
+.defi { margin: 0.6rem 0 0; font-size: var(--taille-petite); font-weight: 600; }
+
+.liste-verdicts { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; gap: 0.6rem; }
+.verdict { padding: 0.6rem 0.7rem; border-radius: 4px; min-width: 0; }
+.verdict.conforme { background: var(--conforme-clair); }
+.verdict.non-conforme { background: var(--non-conforme-clair); }
+.verdict.indetermine { background: var(--indetermine-clair); }
+.verdict-titre { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; font-size: var(--taille-petite); line-height: 1.3; }
+.verdict-statut { font-weight: 700; white-space: nowrap; }
 .conforme .verdict-statut { color: var(--conforme); }
 .non-conforme .verdict-statut { color: var(--non-conforme); }
 .indetermine .verdict-statut { color: var(--indetermine); }
-.verdict-libelle { margin: 0.1rem 0 0.35rem; font-size: var(--taille-petite); color: var(--encre-douce); }
-.verdict-valeur { font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
-.verdict-valeur small { font-size: var(--taille-petite); font-weight: 400; color: var(--encre-douce); }
-.verdict-details { margin: 0.25rem 0 0; font-size: var(--taille-petite); color: var(--encre-douce); }
-.verdict-ecart { margin: 0.15rem 0 0; font-size: var(--taille-petite); }
-.jauge { display: block; width: 100%; height: 40px; margin-top: 0.35rem; overflow: visible; }
-.jauge-acceptable { fill: var(--conforme-clair); }
-.jauge-axe { stroke: var(--filet); stroke-width: 1; }
+.verdict-valeur { margin-top: 0.15rem; font-size: 1.375rem; font-weight: 700; line-height: 1.2; }
+.verdict-valeur small { font-size: var(--taille-petite); font-weight: 400; }
+.evolution { margin: 0.15rem 0 0; font-size: var(--taille-petite); }
+.evolution.mieux { color: var(--conforme); font-weight: 600; }
+.evolution.moins-bien { color: var(--non-conforme); font-weight: 600; }
+.jauge { display: block; width: 100%; height: 34px; margin-top: 0.35rem; overflow: visible; }
 .jauge-seuil { stroke: var(--encre); stroke-width: 2; }
 .jauge-texte { font-family: var(--police); font-size: 11px; fill: var(--encre-douce); }
-.regle { margin-top: 0.75rem; }
 
-/* Verdicts en attente pendant un calcul */
-.verdicts.en-calcul .liste-verdicts { opacity: 0.45; }
+/* Les deux côtés de la limite, dans les jauges et les graphiques */
+.jauge .cote-bon { fill: #9bd3b2; }
+.jauge .cote-mauvais { fill: #eeb0a7; }
+.cote-bon { fill: var(--conforme-clair); }
+.cote-mauvais { fill: var(--non-conforme-clair); }
+
+.technique { margin-top: 0.9rem; font-size: var(--taille-petite); color: var(--encre-douce); }
+.technique ul { margin: 0.5rem 0; padding-left: 1.1rem; }
+.technique p { margin: 0.5rem 0; }
+
+/* Résultats de la constellation précédente, pendant un calcul */
+.verdicts.en-calcul .liste-verdicts, .verdicts.en-calcul .bilan { opacity: 0.45; }
 
 /* --------------------------------------------------------------------------
-   Onglets secondaires
+   Autres onglets
    -------------------------------------------------------------------------- */
-.vue-texte { padding: 1.25rem; max-width: 72rem; }
-.entete-vue { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
-.entete-vue h2 { margin: 0; }
-.graphiques { display: grid; grid-template-columns: 3fr 2fr; gap: 1.25rem; margin-top: 1rem; }
-.graphiques figure { margin: 0; background: var(--surface); border: 1px solid var(--filet); border-radius: var(--rayon); padding: 0.75rem; }
-.graphiques svg { display: block; width: 100%; height: 300px; }
-.graphiques figcaption { font-size: var(--taille-petite); color: var(--encre-douce); margin-top: 0.4rem; }
-.bande { fill: var(--encre); fill-opacity: 0.12; }
-.courbe { fill: none; stroke: var(--encre); stroke-width: 2; }
-.seuil { stroke: var(--encre); stroke-width: 1.5; stroke-dasharray: 5 4; }
-.barre { fill: var(--encre-douce); }
+.vue-texte { padding: 1.25rem; max-width: 74rem; margin: 0 auto; }
+.vue-texte h2 { font-size: var(--taille-titre); margin: 2.25rem 0 0.6rem; }
+.vue-texte h2:first-child { margin-top: 0; }
+.vue-texte p { max-width: 46rem; }
+.chapeau { margin-top: 0; }
 
+/* Onglet Comprendre */
+.cote-a-cote { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; align-items: start; }
+.cote-a-cote p:first-child { margin-top: 0; }
+.schema-vue { display: block; width: 100%; background: var(--surface); border: 1px solid var(--filet); border-radius: var(--rayon); }
+.schema-vue text { font-family: var(--police); font-size: 14px; fill: var(--encre); }
+.globe-mer { fill: var(--ocean); stroke: var(--filet); }
+.schema-champ { fill: #2b63ab; fill-opacity: 0.16; }
+.schema-empreinte { fill: none; stroke: #2b63ab; stroke-width: 5; }
+.schema-nadir { stroke: var(--encre); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.schema-point { fill: var(--encre); }
+
+.curseur-schema { max-width: 20rem; }
+.deux-motifs { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.deux-motifs article { display: flex; flex-direction: column; align-items: flex-start; }
+.deux-motifs article p { margin: 0.4rem 0 0.75rem; }
+.schemas { display: grid; grid-template-columns: 3fr 2fr; gap: 0.75rem; align-items: center; width: 100%; margin-top: auto; }
+.schemas svg { display: block; width: 100%; }
+.schemas figcaption { font-size: var(--taille-petite); color: var(--encre-douce); text-align: center; }
+.globe-orbite { fill: none; stroke-width: 2.5; }
+.cadran { fill: var(--surface); stroke: var(--encre-douce); stroke-width: 1.5; }
+.cadran-trou.conforme { fill: #9bd3b2; }
+.cadran-trou.non-conforme { fill: #eeb0a7; }
+.cadran-trou.indetermine { fill: #f0cd92; }
+.cadran-trou.neutre { fill: var(--filet); }
+.cadran-passage { stroke-width: 4; }
+.cadran-nombre { font-family: var(--police); font-size: 26px; font-weight: 700; fill: var(--encre); }
+.bilan-schema .conforme { color: var(--conforme); }
+.bilan-schema .non-conforme { color: var(--non-conforme); }
+.bilan-schema .indetermine { color: var(--indetermine); }
+.conclusion { font-size: 1.0625rem; font-weight: 600; }
+.vocabulaire { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 1rem 1.75rem; margin: 0; }
+.vocabulaire dt { font-weight: 700; }
+.vocabulaire dd { margin: 0.15rem 0 0; font-size: var(--taille-petite); }
+
+/* Onglet Monte Carlo */
+.choix-objectif { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
+.choix-objectif button { padding: 0.45rem 0.8rem; border: 2px solid transparent; border-radius: 4px; font-size: var(--taille-petite); font-weight: 600; }
+.choix-objectif .conforme { background: var(--conforme-clair); color: var(--conforme); }
+.choix-objectif .non-conforme { background: var(--non-conforme-clair); color: var(--non-conforme); }
+.choix-objectif .indetermine { background: var(--indetermine-clair); color: var(--indetermine); }
+.choix-objectif button[aria-pressed="true"] { border-color: currentColor; }
+
+.verdict-mc { padding: 0.9rem 1.1rem; border-radius: var(--rayon); color: var(--surface); }
+.verdict-mc.conforme { background: var(--conforme); }
+.verdict-mc.non-conforme { background: var(--non-conforme); }
+.verdict-mc.indetermine { background: var(--indetermine); }
+.verdict-mc p { margin: 0; max-width: none; }
+.verdict-mc-titre { font-size: var(--taille-titre); font-weight: 700; line-height: 1.25; }
+
+.graphiques { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
+.graphiques figure { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--filet); border-radius: var(--rayon); padding: 0.9rem; min-width: 0; }
+.graphiques svg { display: block; width: 100%; height: 300px; margin-top: auto; }
+.graphiques figcaption { margin: 0.4rem 0 0.6rem; }
+/* Part des semaines de chaque côté de la limite */
+.barre-semaines { margin: 0.4rem 0; }
+.barre-semaines p { margin: 0 0 0.35rem; font-weight: 700; }
+/* Barre proportionnelle au nombre de semaines (--part est fixée par resultats.js) */
+.barre-semaines p::after { content: ""; display: block; height: 0.6rem; width: max(3px, calc(var(--part) * 100%)); border-radius: 2px; background: currentColor; }
+.barre-semaines .bon { color: var(--conforme); }
+.barre-semaines .mauvais { color: var(--non-conforme); }
+.barre-bonne { fill: var(--conforme); }
+.barre-mauvaise { fill: var(--non-conforme); }
+.bande { fill-opacity: 0.28; }
+.courbe { fill: none; stroke-width: 2.5; }
+.seuil { stroke: var(--encre); stroke-width: 2; stroke-dasharray: 6 4; }
+.seuil-texte { font-family: var(--police); font-size: 12px; font-weight: 700; fill: var(--encre); }
+
+/* Onglet Comparaison */
+.nuage { background: var(--surface); border: 1px solid var(--filet); border-radius: var(--rayon); padding: 0.9rem; }
+#svg-nuage { display: block; width: 100%; height: 380px; cursor: pointer; touch-action: pan-y; }
+.point { stroke-width: 1.4; }
+.point.conforme { fill: var(--conforme); stroke: #0d4a2c; stroke-width: 0.8; }
+.point.non-conforme { fill: var(--surface); stroke: var(--non-conforme); }
+.point.vise { stroke: var(--encre); stroke-width: 2.5; }
+.point-courant { fill: none; stroke: var(--action); stroke-width: 2.5; pointer-events: none; }
+.symbole { width: 1rem; height: 1rem; fill: var(--surface); stroke: var(--encre); stroke-width: 1.2; }
+.detail-nuage { margin: 0.6rem 0 0; min-height: 3em; max-width: none; }
+.defi-reponse { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-top: 0.9rem; }
+.defi-reponse p { margin: 0; }
+
+/* Tableaux (exemples, hypothèses) */
 .defilement { overflow-x: auto; }
 .tableau { border-collapse: collapse; width: 100%; background: var(--surface); font-size: var(--taille-petite); }
 .tableau th, .tableau td { text-align: left; padding: 0.55rem 0.7rem; border-bottom: 1px solid var(--filet); vertical-align: top; }
-.tableau th { font-weight: 700; background: var(--papier); }
-.tableau td.nombre { text-align: right; white-space: nowrap; }
+.tableau th { font-weight: 700; }
+.tableau small { font-weight: 400; color: var(--encre-douce); }
+.tableau span { font-weight: 700; white-space: nowrap; }
 #tableau-hypotheses td:last-child { white-space: nowrap; }   /* « à confirmer » sur une ligne */
-.tableau .conforme { color: var(--conforme); font-weight: 700; }
-.tableau .non-conforme { color: var(--non-conforme); font-weight: 700; }
-.tableau .indetermine { color: var(--indetermine); font-weight: 700; }
+.tableau .conforme { color: var(--conforme); }
+.tableau .non-conforme { color: var(--non-conforme); }
+.tableau .indetermine { color: var(--indetermine); }
 .tableau tr.a-confirmer td:last-child { color: var(--indetermine); font-weight: 700; }
-.tableau tr.a-confirmer td:first-child { box-shadow: inset 4px 0 0 var(--indetermine); }
-.tableau tr.courante td { background: #f6f8f9; }
+.tableau tr.courante td { background: #eaf1fa; }
+
+.bilan-fixe { display: none; }   /* téléphone seulement, voir plus bas */
+
+.pied { padding: 0 1.25rem 1.5rem; font-size: var(--taille-petite); color: var(--encre-douce); }
 
 /* --------------------------------------------------------------------------
-   Écrans moyens : verdicts sous la carte
+   Bulle de définition et visite guidée
+   -------------------------------------------------------------------------- */
+.bulle {
+  position: fixed;
+  z-index: 30;
+  width: min(20rem, calc(100vw - 16px));
+  padding: 0.7rem 0.85rem;
+  border-radius: 4px;
+  background: var(--encre);
+  color: var(--surface);
+  font-size: var(--taille-petite);
+  pointer-events: none;
+}
+.bulle p { margin: 0.2rem 0 0; }
+
+.visite {
+  position: fixed;
+  z-index: 20;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  width: min(25rem, calc(100vw - 1.5rem));
+  padding: 1rem 1.1rem;
+  background: var(--surface);
+  border: 2px solid var(--action);
+  border-radius: var(--rayon);
+  box-shadow: 0 6px 28px rgb(24 41 58 / 28%);
+}
+/* La visite se place à l'opposé de ce qu'elle montre, pour ne pas le cacher */
+.visite.a-gauche { right: auto; left: 1.25rem; }
+.visite h2 { font-size: 1.1875rem; margin: 0.1rem 0 0.35rem; }
+.visite p { margin: 0 0 0.75rem; }
+.visite .visite-compteur { margin: 0; font-size: var(--taille-petite); color: var(--encre-douce); }
+.visite-boutons { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.75rem; }
+.visite-boutons .lien { margin-right: auto; }
+/* Partie de la page dont parle l'étape en cours */
+.mis-en-avant { outline: 4px solid var(--action); outline-offset: 4px; border-radius: 4px; scroll-margin: 12px; }
+
+/* --------------------------------------------------------------------------
+   Écrans moyens : objectifs sous la carte
    -------------------------------------------------------------------------- */
 @media (max-width: 1180px) {
-  /* Les verdicts passent sous le chronogramme, à côté du panneau des paramètres */
   .vue-carte {
     grid-template-columns: 16rem minmax(0, 1fr);
-    grid-template-areas: "parametres centre" "parametres verdicts";
+    grid-template-areas: "parametres verdicts" "parametres centre";
+    grid-template-rows: auto 1fr;
   }
-  .parametres { grid-row: 1 / span 2; }
-  .liste-verdicts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.25rem; }
-  .verdict:nth-child(-n + 2) { border-top: none; }
+  .liste-verdicts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* --------------------------------------------------------------------------
-   Téléphone : carte d'abord, puis chronogramme, verdicts et paramètres
+   Téléphone : le bilan reste visible en bas de l'écran pendant que l'on règle.
    -------------------------------------------------------------------------- */
 @media (max-width: 760px) {
-  .entete { padding: 0.75rem 1rem 0.4rem; }
-  .onglets { padding: 0 0.5rem; }
-  .vue-carte {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "centre" "verdicts" "parametres";
-    padding: 0.75rem;
-    gap: 0.75rem;
+  .entete { padding: 0.75rem 0.75rem 0.4rem; align-items: flex-start; flex-direction: column; gap: 0.5rem; }
+  .mission { font-size: 1.1875rem; }
+  .onglets { padding: 0 0.25rem; scrollbar-width: none; }
+  /* Une seule colonne : carte, réglages, objectifs, puis navire suivi et calendrier.
+     « display: contents » défait la colonne du milieu, pour pouvoir glisser les réglages au centre. */
+  .vue-carte { display: flex; flex-direction: column; align-items: stretch; padding: 0.75rem; gap: 0.75rem; }
+  .centre { display: contents; }
+  .parametres { order: 1; }
+  .verdicts { order: 2; }
+  .panneau.navire { order: 3; }
+  .calendrier { order: 4; }
+  /* Dès qu'un navire est choisi, sa fiche et son calendrier remontent juste sous la carte */
+  .vue-carte:has(#fiche-navire:not([hidden])) :is(.panneau.navire, .calendrier) { order: 0; }
+  .bilan-fixe {
+    position: fixed;
+    z-index: 10;
+    inset: auto 0 0;
+    display: flex;
+    justify-content: space-between;
+    padding: 0.7rem 1rem;
+    border: none;
+    color: var(--surface);
+    font-weight: 700;
   }
-  .parametres { grid-row: auto; }
-  /* Vitrine : le panneau se réduit à une liste, seul réglage de la page. Il passe en premier. */
-  .mode-vitrine .vue-carte { grid-template-areas: "parametres" "centre" "verdicts"; }
+  .bilan-fixe.conforme { background: var(--conforme); }
+  .bilan-fixe.non-conforme { background: var(--non-conforme); }
+  .pied { padding: 0 0.75rem 4rem; }
   /* Lecture : bouton et vitesse sur une ligne, curseur de temps pleine largeur dessous */
   .lecture { grid-template-columns: auto auto; justify-content: space-between; }
   #curseur-temps { grid-column: 1 / -1; grid-row: 2; }
-  .sous-titre { font-size: var(--taille-petite); }
-  #svg-carte { aspect-ratio: 4 / 3; }
-  /* Une exigence par ligne : deux colonnes seraient trop serrées sur un téléphone */
+  #svg-carte { aspect-ratio: 1 / 1; }
   .liste-verdicts { grid-template-columns: minmax(0, 1fr); }
-  .verdict:nth-child(2) { border-top: 1px solid var(--filet); }
-  .verdict { padding-left: 0.5rem; }
-  .verdict-valeur { font-size: 1.25rem; }
-  .graphiques { grid-template-columns: 1fr; }
+  .navire-choix .a-droite { margin-left: 0; }
+  .navire-choix { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .cote-a-cote, .deux-motifs, .graphiques { grid-template-columns: minmax(0, 1fr); }
   .vue-texte { padding: 0.75rem; }
+  #svg-nuage { height: 320px; }
+  .visite, .visite.a-gauche { right: 0.75rem; left: auto; bottom: 3.75rem; }
 }
 
-/* Mouvement réduit : aucune animation automatique (voir app.js) */
+/* Mouvement réduit : aucune animation automatique (voir app.js, comprendre.js et guide.js) */
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; }
 }

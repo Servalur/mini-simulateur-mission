@@ -8,7 +8,7 @@ Points d'entrée :
     GET  /api/sante           le service répond-il ?
     GET  /api/configurations  scénario, architectures d'exemple, exigences, hypothèses, bornes
     POST /api/simuler         architecture → verdicts, valeurs par tirage, convergence
-    POST /api/animation       architecture → traces au sol, navires et accès sur 24 h
+    POST /api/animation       architecture → trajectoires, navires et accès sur une semaine
     GET  /                    page web (dossier web/)
 
 Lancement en local :
@@ -49,7 +49,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from . import __version__
-from .animation import calculer_animation
+from .animation import TAILLE_CASE_DEG, calculer_animation
+from .cout import charger_bareme, cout_constellation
 from .empreinte import empreinte_configuration
 from .protection import CacheBorne, FileDeCalcul, LimiteDepassee, LimiteurParVisiteur, ServeurOccupe
 from .registre import charger_registre
@@ -66,6 +67,7 @@ DOSSIER_CONFIG = Path(os.environ.get("SIMU_MISSION_CONFIG", Path(__file__).resol
 FICHIER_SCENARIO = "scenario_peche_illegale.yaml"
 FICHIER_EXIGENCES = "exigences.yaml"
 FICHIER_HYPOTHESES = "hypotheses.yaml"
+FICHIER_COUTS = "couts.yaml"
 DOSSIER_WEB = Path(__file__).resolve().parent / "web"   # page statique de l'interface
 
 # ---------------------------------------------------------------------------
@@ -81,27 +83,27 @@ BORNES = {
     "delai_acces_h": (0.5, 24.0),
     "n_tirages": (2, 200),
 }
-TIRAGES_PAR_DEFAUT = 20           # 20 tirages : quelques secondes de calcul
+TIRAGES_PAR_DEFAUT = 20           # 20 tirages : environ une seconde de calcul
 # Budget de calcul d'une demande : le temps de calcul croît comme satellites × tirages.
-# 2 400 = 12 satellites × 200 tirages, soit environ une minute de calcul.
-BUDGET_SATELLITES_TIRAGES = 2400
+# 4 800 = 24 satellites × 200 tirages, soit 5 à 20 secondes de calcul.
+BUDGET_SATELLITES_TIRAGES = 4800
 TAILLE_MIN_COMPRESSION_OCTETS = 1000   # les réponses plus petites ne gagnent rien à être compressées
 
 # ---------------------------------------------------------------------------
 # Protection du serveur (choix d'exploitation, voir protection.py)
 # ---------------------------------------------------------------------------
-TAILLE_CACHE = 64                 # réponses gardées en mémoire, par point d'entrée (quelques Mo)
+TAILLE_CACHE = 32                 # réponses gardées en mémoire, par point d'entrée (1 à 2 Mo chacune)
 ATTENTE_MAX = 3                   # demandes qui peuvent attendre pendant qu'un calcul tourne
 DELAI_ATTENTE_CALCUL_S = 90.0     # au-delà, une demande en attente abandonne (erreur 503)
 FENETRE_LIMITE_S = 600.0          # fenêtre glissante des enveloppes par visiteur : 10 min
 # Enveloppe de simulation par visiteur et par fenêtre, en satellites × tirages :
-# 6 000 = 25 simulations par défaut (12 × 20) ou 2,5 simulations au maximum (12 × 200),
-# soit au pire un quart d'un cœur de processeur pour un même visiteur.
-ENVELOPPE_SIMULATION = 6000
-ANIMATIONS_PAR_FENETRE = 60       # animations (calcul de 0,1 s environ) par visiteur et par fenêtre
+# 12 000 = 50 simulations par défaut (12 × 20) ou 2,5 simulations au maximum (24 × 200),
+# soit au pire un cinquième d'un cœur de processeur pour un même visiteur.
+ENVELOPPE_SIMULATION = 12_000
+ANIMATIONS_PAR_FENETRE = 60       # animations (calcul de 0,2 s environ) par visiteur et par fenêtre
 TAILLE_MAX_REQUETE_OCTETS = 10_000   # les paramètres tiennent en quelques centaines d'octets
 # Hypothèses du registre qui portent sur la modélisation du système (comme les fichiers d'exemple)
-HYPOTHESES_SYSTEME = ["H-001", "H-002", "H-003"]
+HYPOTHESES_SYSTEME = ["H-001", "H-002", "H-003", "H-016"]
 # Les deux motifs Walker proposés : étalement des plans en ascension droite
 MOTIFS = {360.0: "walker", 180.0: "etoile"}
 
@@ -147,8 +149,15 @@ class ParametresArchitecture(BaseModel):
         return self
 
 
-class ParametresSimulation(ParametresArchitecture):
-    """Architecture + paramètres de l'étude Monte Carlo."""
+class ParametresAnimation(ParametresArchitecture):
+    """Architecture + options du scénario : ce qu'il faut pour animer une semaine."""
+
+    navires_mobiles: bool = False   # les navires se déplacent (voir navires.py)
+    imprevus: bool = False          # pannes de satellites et passages ratés (voir imprevus.py)
+
+
+class ParametresSimulation(ParametresAnimation):
+    """Architecture + options + paramètres de l'étude Monte Carlo."""
 
     delai_acces_h: float = Field(3.0, ge=BORNES["delai_acces_h"][0], le=BORNES["delai_acces_h"][1])
     n_tirages: int = Field(TIRAGES_PAR_DEFAUT, ge=BORNES["n_tirages"][0], le=BORNES["n_tirages"][1])
@@ -174,7 +183,8 @@ def contexte() -> dict:
     Retourne
     --------
     Dictionnaire : scenario, exigences, registre, fichiers (pour l'empreinte),
-    architectures ({nom: ParametresArchitecture}) et zone_geojson (contour de la zone).
+    architectures ({nom: ParametresArchitecture}), bareme (coûts fictifs) et zone_geojson
+    (contour de la zone).
     """
     chemin_scenario = DOSSIER_CONFIG / FICHIER_SCENARIO
     scenario = charger_scenario(chemin_scenario)
@@ -199,6 +209,7 @@ def contexte() -> dict:
             *sorted(dossier_zones.glob("*.geojson")),
         ],
         "architectures": architectures,
+        "bareme": charger_bareme(DOSSIER_CONFIG / FICHIER_COUTS),
         "zone_geojson": json.loads(fichier_zone.read_text(encoding="utf-8")),
     }
 
@@ -264,6 +275,23 @@ def liste_json(tableau: np.ndarray, decimales: int | None = None) -> list:
     return [nombre_ou_rien(v) for v in valeurs.tolist()]
 
 
+def intervalles_json(intervalles: list[tuple[float, float]]) -> list[list[float]]:
+    """Liste d'intervalles [début, fin] ; les nombres entiers perdent leur « .0 » inutile."""
+    return [[int(v) if float(v).is_integer() else v for v in intervalle] for intervalle in intervalles]
+
+
+def cout_json(parametres: ParametresArchitecture) -> dict:
+    """Coût fictif de l'architecture (M€), total et détail."""
+    cout = cout_constellation(
+        contexte()["bareme"], parametres.nombre_satellites, parametres.nombre_plans, parametres.altitude_km
+    )
+    return {
+        "total_meur": round(cout.total_meur, 1),
+        "satellites_meur": round(cout.satellites_meur, 1),
+        "lancements_meur": round(cout.lancements_meur, 1),
+    }
+
+
 def exigence_json(e: Exigence) -> dict:
     """Description d'une exigence pour l'interface."""
     return {
@@ -279,7 +307,8 @@ def calculer_simulation(parametres: ParametresSimulation) -> dict:
     """Simule une architecture et met en forme verdicts, valeurs par tirage et convergence."""
     ctx = contexte()
     scenario: Scenario = adapter_scenario(
-        ctx["scenario"], n_tirages=parametres.n_tirages, delai_acces_h=parametres.delai_acces_h
+        ctx["scenario"], n_tirages=parametres.n_tirages, delai_acces_h=parametres.delai_acces_h,
+        navires_mobiles=parametres.navires_mobiles, imprevus=parametres.imprevus,
     )
     systeme = systeme_depuis_parametres(parametres)
 
@@ -291,7 +320,10 @@ def calculer_simulation(parametres: ParametresSimulation) -> dict:
     duree_s = time.perf_counter() - debut
 
     return {
-        "architecture": {"nom": systeme.nom, "resume": systeme.resume, "parametres": parametres.model_dump()},
+        "architecture": {
+            "nom": systeme.nom, "resume": systeme.resume, "parametres": parametres.model_dump(),
+            "cout": cout_json(parametres),
+        },
         "scenario": {
             "nom": scenario.nom, "n_tirages": scenario.n_tirages, "graine": scenario.graine,
             "delai_acces_h": scenario.delai_acces_h, "duree_h": scenario.duree_h, "pas_s": scenario.pas_s,
@@ -329,14 +361,17 @@ def calculer_simulation(parametres: ParametresSimulation) -> dict:
     }
 
 
-def calculer_donnees_animation(parametres: ParametresArchitecture) -> dict:
-    """Calcule et met en forme les données d'animation sur 24 h d'une architecture."""
+def calculer_donnees_animation(parametres: ParametresAnimation) -> dict:
+    """Calcule et met en forme les données d'animation d'une semaine (tirage n° 0 de l'étude)."""
     ctx = contexte()
     systeme = systeme_depuis_parametres(parametres)
-    donnees = calculer_animation(ctx["scenario"], systeme)
+    scenario = adapter_scenario(
+        ctx["scenario"], navires_mobiles=parametres.navires_mobiles, imprevus=parametres.imprevus
+    )
+    donnees = calculer_animation(scenario, systeme)
 
     return {
-        "architecture": {"nom": systeme.nom, "resume": systeme.resume},
+        "architecture": {"nom": systeme.nom, "resume": systeme.resume, "cout": cout_json(parametres)},
         "date_debut": donnees.date_debut.isoformat(),
         "duree_h": donnees.duree_h,
         "pas_affichage_s": donnees.pas_affichage_s,
@@ -345,18 +380,46 @@ def calculer_donnees_animation(parametres: ParametresArchitecture) -> dict:
         "rayon_empreinte_deg": donnees.rayon_empreinte_deg,
         "rayon_masque_deg": donnees.rayon_masque_deg,
         "rayon_champ_deg": donnees.rayon_champ_deg,
-        # Une trace par satellite ; 3 décimales de degré (≈ 100 m) suffisent pour la carte
+        # Trace du satellite de référence ; 2 décimales de degré (≈ 1 km) suffisent pour la carte
+        "trace": {"lat": liste_json(donnees.trace_lat_deg, 2), "lon": liste_json(donnees.trace_lon_deg, 2)},
+        # Chaque satellite suit cette trace avec une avance et un écart de longitude (voir animation.py)
         "satellites": [
-            {"plan": plan, "lat": liste_json(lat, 3), "lon": liste_json(lon, 3)}
-            for plan, lat, lon in zip(donnees.plans, donnees.traces_lat_deg, donnees.traces_lon_deg)
+            {
+                "plan": s.plan, "decalage_min": round(s.decalage_s / 60.0, 4),
+                "ecart_lon_deg": round(s.ecart_lon_deg, 3), "en_panne": s.en_panne,
+            }
+            for s in donnees.satellites
         ],
+        # Étapes de la route d'un navire : [début (min), latitude, longitude, vitesse (nœuds), cap (°)]
         "navires": [
-            {"lat": round(n.lat_deg, 4), "lon": round(n.lon_deg, 4), "acces_min": [list(a) for a in n.acces_min]}
-            for n in donnees.navires
+            {
+                "numero": numero,
+                "etapes": [
+                    [round(e.debut_min, 1), round(e.lat_deg, 3), round(e.lon_deg, 3),
+                     round(e.vitesse_noeuds, 1), round(e.cap_deg)]
+                    for e in n.etapes
+                ],
+                "acces_min": intervalles_json(n.acces_min),
+                "nombre_acces": n.nombre_acces,
+                "revisite_moyenne_h": round(n.revisite_moyenne_h, 3),
+                "trou_max_min": list(n.trou_max_min),
+                "distance_km": round(n.distance_km),
+            }
+            for numero, n in enumerate(donnees.navires, start=1)
         ],
         "zone_vue": {
-            "acces_min": [list(a) for a in donnees.zone_vue_min],
+            "acces_min": intervalles_json(donnees.zone_vue_min),
             "trou_max_min": list(donnees.trou_max_min),
+        },
+        "cases": {
+            "taille_deg": TAILLE_CASE_DEG,
+            "liste": [
+                {
+                    "lat": c.lat_min_deg, "lon": c.lon_min_deg,
+                    "acces_min": intervalles_json(c.acces_min), "trou_max_min": c.trou_max_min,
+                }
+                for c in donnees.cases
+            ],
         },
     }
 
@@ -432,9 +495,10 @@ def prechauffer() -> None:
     """
     for architecture in contexte()["architectures"].values():
         parametres = ParametresSimulation(**architecture.model_dump())
+        animation = ParametresAnimation(**architecture.model_dump())
         try:
-            servir(architecture.model_dump_json(), cache_animations, None, 0, "prechauffage",
-                   lambda: calculer_donnees_animation(architecture))
+            servir(animation.model_dump_json(), cache_animations, None, 0, "prechauffage",
+                   lambda: calculer_donnees_animation(animation))
             servir(parametres.model_dump_json(), cache_simulations, None, 0, "prechauffage",
                    lambda: calculer_simulation(parametres))
         except HTTPException:
@@ -492,7 +556,7 @@ async def filtrer_et_securiser(requete: Request, suite):
         reponse.headers.setdefault(nom, valeur)
     return reponse
 
-# Compression des réponses : l'animation (~300 Ko de JSON) tombe à ~80 Ko, utile sur téléphone
+# Compression des réponses : l'animation (~250 Ko de JSON) est divisée par trois, utile sur téléphone
 app.add_middleware(GZipMiddleware, minimum_size=TAILLE_MIN_COMPRESSION_OCTETS)
 
 # Traduction des messages d'erreur de validation les plus courants (pydantic les écrit en anglais)
@@ -544,6 +608,9 @@ def configurations() -> dict:
             "duree_h": scenario.duree_h, "pas_s": scenario.pas_s, "graine": scenario.graine,
             "delai_acces_h": scenario.delai_acces_h,
             "nombre_navires": [scenario.nombre_navires_min, scenario.nombre_navires_max],
+            "vitesse_noeuds": [scenario.vitesse_min_noeuds, scenario.vitesse_max_noeuds],
+            "probabilite_panne_satellite": scenario.probabilite_panne_satellite,
+            "probabilite_detection_passage": scenario.probabilite_detection_passage,
             "zone": ctx["zone_geojson"],
         },
         "architectures": [
@@ -568,8 +635,8 @@ def simuler(parametres: ParametresSimulation, requete: Request) -> dict:
 
 
 @app.post("/api/animation")
-def animation(parametres: ParametresArchitecture, requete: Request) -> dict:
-    """Données d'animation sur 24 h (tirage n° 0 de l'étude) pour une architecture."""
+def animation(parametres: ParametresAnimation, requete: Request) -> dict:
+    """Données d'animation d'une semaine (tirage n° 0 de l'étude) pour une architecture."""
     return servir(
         parametres.model_dump_json(), cache_animations, limiteur_animations,
         cout=1, visiteur=adresse_visiteur(requete),

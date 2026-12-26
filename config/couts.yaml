@@ -1,0 +1,12 @@
+# ===========================================================================
+# BARÈME DE COÛTS : montants INVENTÉS, pour comparer des architectures entre elles
+# Seul l'ordre entre deux constellations a un intérêt, pas le montant lui-même.
+# Unité : million d'euros fictif (M€).
+# ===========================================================================
+
+satellite_meur: 10              # prix d'un satellite à l'altitude de référence
+altitude_reference_km: 400
+surcout_par_100_km: 0.10        # +10 % par tranche de 100 km : antenne plus sensible, fusée plus puissante
+lancement_par_plan_meur: 15     # un lancement par plan orbital
+
+hypotheses: [H-016]

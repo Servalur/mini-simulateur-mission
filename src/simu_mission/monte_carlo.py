@@ -3,7 +3,12 @@
 Ce qui varie d'un tirage à l'autre :
 - la date de début, donc l'orientation de la Terre sous la constellation ;
 - le nombre de navires et leurs positions dans la zone ;
-- l'instant d'intérêt de chaque navire pour le cas d'usage « vu dans le délai ».
+- l'instant d'intérêt de chaque navire pour le cas d'usage « vu dans le délai » ;
+- en option : la route de chaque navire, les pannes de satellites et les passages ratés.
+
+Chaque option a son propre générateur aléatoire, dérivé de la graine du tirage. L'activer ne
+change donc ni la date, ni les positions de départ, ni les instants d'intérêt : on compare
+bien la même semaine avec et sans l'option.
 
 Reproductibilité : chaque tirage reçoit sa propre graine, dérivée de la graine
 maîtresse par numpy.random.SeedSequence. Un tirage isolé peut donc être rejoué
@@ -17,11 +22,18 @@ from datetime import datetime
 
 import numpy as np
 
-from .orbitographie import positions_inertielles_constellation, vers_repere_terrestre
+from .imprevus import Imprevus
+from .navires import Route, positions_flotte, tirer_routes
+from .orbitographie import PositionsTerrestres, positions_inertielles_constellation
 from .revisite import acces_dans_delai, metriques_point
 from .scenario import Scenario, tirer_date_debut, tirer_nombre_navires, tirer_points_uniformes
 from .systeme import Systeme
 from .visibilite import matrice_visibilite
+
+
+# Numéros des générateurs dérivés de la graine d'un tirage, un par option
+FLUX_MOUVEMENTS = 1
+FLUX_IMPREVUS = 2
 
 
 @dataclass(frozen=True)
@@ -73,18 +85,26 @@ class ConditionsTirage:
     rng : générateur du tirage, à réutiliser pour la suite du tirage (instants d'intérêt
         du cas d'usage) afin de garder exactement la même suite de nombres aléatoires
     date_debut : date de début de la fenêtre simulée (UTC)
-    lat_deg, lon_deg : positions des navires (degrés), tableaux (N,)
+    lat_deg, lon_deg : positions initiales des navires (degrés), tableaux (N,)
+    routes : route de chaque navire, ou None si les navires sont immobiles
     """
 
     rng: np.random.Generator
     date_debut: datetime
     lat_deg: np.ndarray
     lon_deg: np.ndarray
+    routes: list[Route] | None = None
 
     @property
     def nombre_navires(self) -> int:
         """Nombre de navires présents dans la zone pour ce tirage."""
         return int(self.lat_deg.size)
+
+    def positions(self, t_s: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Positions des navires (degrés) : (N,) s'ils sont immobiles, (N, T) sinon."""
+        if self.routes is None:
+            return self.lat_deg, self.lon_deg
+        return positions_flotte(self.routes, t_s)
 
 
 def graines_tirages(scenario: Scenario) -> np.ndarray:
@@ -101,7 +121,7 @@ def graines_tirages(scenario: Scenario) -> np.ndarray:
 
 
 def tirer_conditions(scenario: Scenario, graine: int) -> ConditionsTirage:
-    """Tire la date de début, le nombre et les positions des navires d'un tirage.
+    """Tire la date de début, le nombre et les positions des navires d'un tirage, et leurs routes.
 
     L'ordre des tirages (date, nombre, positions) ne doit pas changer : il fixe la suite
     des nombres aléatoires, donc la reproductibilité des résultats publiés.
@@ -115,7 +135,24 @@ def tirer_conditions(scenario: Scenario, graine: int) -> ConditionsTirage:
     date_debut = tirer_date_debut(scenario, rng)
     nombre = tirer_nombre_navires(scenario, rng)
     lat, lon = tirer_points_uniformes(scenario.zone, nombre, rng)
-    return ConditionsTirage(rng=rng, date_debut=date_debut, lat_deg=lat, lon_deg=lon)
+    routes = None
+    if scenario.navires_mobiles:
+        routes = tirer_routes(
+            scenario.zone, lat, lon, scenario.duree_h * 3600.0,
+            scenario.vitesse_min_noeuds, scenario.vitesse_max_noeuds,
+            np.random.default_rng([int(graine), FLUX_MOUVEMENTS]),
+        )
+    return ConditionsTirage(rng=rng, date_debut=date_debut, lat_deg=lat, lon_deg=lon, routes=routes)
+
+
+def tirer_imprevus(scenario: Scenario, systeme: Systeme, graine: int) -> Imprevus | None:
+    """Tire les pannes et les passages ratés d'un tirage, ou None si l'option est désactivée."""
+    if not scenario.imprevus:
+        return None
+    return Imprevus(
+        np.random.default_rng([int(graine), FLUX_IMPREVUS]), len(systeme.orbites),
+        scenario.probabilite_panne_satellite, scenario.probabilite_detection_passage,
+    )
 
 
 def executer(scenario: Scenario, systeme: Systeme, afficher_progression: bool = True) -> ResultatsMonteCarlo:
@@ -136,19 +173,20 @@ def executer(scenario: Scenario, systeme: Systeme, afficher_progression: bool = 
     lat_all, lon_all, revisite_all, trou_all = [], [], [], []
 
     for indice, graine in enumerate(graines_tirages(scenario)):
-        # 1) Tirages du scénario : date de début, nombre et positions des navires
+        # 1) Tirages du scénario : date de début, nombre, positions (et routes) des navires
         conditions = tirer_conditions(scenario, int(graine))
         rng = conditions.rng
         date_debut = conditions.date_debut
         nombre = conditions.nombre_navires
-        lat, lon = conditions.lat_deg, conditions.lon_deg
+        lat, lon = conditions.positions(t_s)
 
         # 2) Orbitographie : la constellation tourne avec la Terre à partir de cette date
-        positions_terrestres = vers_repere_terrestre(positions_inertielles, date_debut, t_s)
+        positions_terrestres = PositionsTerrestres(positions_inertielles, date_debut, t_s)
 
-        # 3) Visibilité de chaque navire par au moins un satellite (N, T)
+        # 3) Visibilité de chaque navire par au moins un satellite (N, T), imprévus compris
         visible = matrice_visibilite(
-            positions_terrestres, lat, lon, systeme.masque_elevation_deg, systeme.demi_angle_champ_deg
+            positions_terrestres, lat, lon, systeme.masque_elevation_deg, systeme.demi_angle_champ_deg,
+            tirer_imprevus(scenario, systeme, int(graine)),
         )
 
         # 4) Métriques par navire, puis agrégation sur la zone
@@ -171,8 +209,8 @@ def executer(scenario: Scenario, systeme: Systeme, afficher_progression: bool = 
                 succes_acces_delai=int(succes),
             )
         )
-        lat_all.append(lat)
-        lon_all.append(lon)
+        lat_all.append(conditions.lat_deg)      # position de départ si le navire bouge
+        lon_all.append(conditions.lon_deg)
         revisite_all.append(revisites)
         trou_all.append(trous)
 

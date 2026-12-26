@@ -21,4 +21,4 @@ capteur:
   masque_elevation_deg: 10          # élévation minimale du satellite vue depuis le navire
   demi_angle_champ_deg: 50          # champ de l'antenne autour du nadir (null = non limitant)
 
-hypotheses: [H-001, H-002, H-003]
+hypotheses: [H-001, H-002, H-003, H-016]

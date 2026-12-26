@@ -21,7 +21,7 @@
   statut: à confirmer
 
 - id: H-010
-  enonce: Navires immobiles pendant la fenêtre simulée (effet négligeable sur la revisite)
+  enonce: Par défaut, navires immobiles pendant la fenêtre simulée (l'option « navires en mouvement » permet de vérifier que l'effet sur la revisite est faible)
   source: Simplification de la version 0.1
   statut: accepté
 
@@ -33,4 +33,24 @@
 - id: H-012
   enonce: Un délai de 3 h entre la présence du navire et sa détection reste utile à l'utilisateur
   source: Hypothèse CONOPS
+  statut: à confirmer
+
+- id: H-013
+  enonce: Option « navires en mouvement » - trajets en ligne droite vers des destinations tirées au hasard dans la zone, entre 2 et 12 nœuds
+  source: Modèle classique de points de passage aléatoires, vitesses estimées
+  statut: à confirmer
+
+- id: H-014
+  enonce: Option « imprévus » - un navire survolé est repéré 9 fois sur 10, indépendamment d'un passage à l'autre
+  source: Valeur fictive, en attendant le module de détection RF
+  statut: à confirmer
+
+- id: H-015
+  enonce: Option « imprévus » - chaque satellite a 5 % de risque d'être en panne pendant toute la semaine simulée
+  source: Valeur fictive
+  statut: à confirmer
+
+- id: H-016
+  enonce: Coût d'une constellation = prix des satellites (croissant avec l'altitude) + un lancement par plan orbital
+  source: Montants fictifs, seulement pour comparer des architectures entre elles
   statut: à confirmer

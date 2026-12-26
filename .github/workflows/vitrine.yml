@@ -1,7 +1,8 @@
 # ---------------------------------------------------------------------------
 # Publication de la vitrine sur GitHub Pages.
-# À chaque envoi sur la branche main : tests, calcul des architectures d'exemple
-# (200 tirages chacune), puis mise en ligne du dossier site/ produit.
+# À chaque envoi sur la branche main : tests, calcul de toutes les constellations que les
+# curseurs peuvent atteindre (200 tirages chacune), puis mise en ligne du dossier site/ produit.
+# Durée à prévoir : de l'ordre de 30 à 45 minutes, presque entièrement pour ce calcul.
 # Rien n'est calculé quand un visiteur ouvre la page : elle lit des fichiers.
 #
 # Réglage à faire une seule fois sur GitHub : Settings > Pages > Source : « GitHub Actions ».

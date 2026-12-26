@@ -120,3 +120,41 @@ def test_rayon_empreinte_coherent_avec_matrice_visibilite():
     lon = np.array([rayon - 0.1, rayon + 0.1])
     vis = matrice_visibilite(pos, np.zeros(2), lon, masque_elevation_deg=10, demi_angle_champ_deg=50)
     assert vis[0, 0] and not vis[1, 0]
+
+
+# ---------------------------------------------------------------------------
+# Préfiltre (instants_utiles) : plus rapide, mais sans aucun effet sur le résultat
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("masque_deg, champ_deg", [(10, 50), (0, None), (5, 66), (30, 20)])
+@pytest.mark.parametrize("mobiles", [False, True])
+def test_prefiltre_sans_effet_sur_le_resultat(monkeypatch, masque_deg, champ_deg, mobiles):
+    """Avec et sans préfiltre, la visibilité est identique, instant par instant."""
+    from datetime import datetime, timezone
+
+    from simu_mission import visibilite
+    from simu_mission.orbitographie import (
+        constellation_walker, positions_inertielles_constellation, vers_repere_terrestre,
+    )
+
+    t_s = np.arange(0, 86_400, 120.0)
+    orbites = constellation_walker(700e3, np.radians(98.0), 6, 3, 1)
+    positions = vers_repere_terrestre(
+        positions_inertielles_constellation(orbites, t_s), datetime(2026, 3, 1, tzinfo=timezone.utc), t_s)
+    lat, lon = np.array([62.0, 55.0, 70.0]), np.array([-10.0, 5.0, 12.0])   # loin de l'équateur : aplatissement
+    if mobiles:   # chaque navire dérive de 3° pendant la journée
+        derive = np.linspace(0, 3, t_s.size)
+        lat, lon = lat[:, None] + derive, lon[:, None] - derive
+
+    avec = matrice_visibilite(positions, lat, lon, masque_deg, champ_deg)
+    monkeypatch.setattr(visibilite, "emprise_navires", lambda *_: None)     # désactive le préfiltre
+    sans = matrice_visibilite(positions, lat, lon, masque_deg, champ_deg)
+    assert sans.any() and np.array_equal(avec, sans)
+
+
+def test_navires_mobiles_immobiles_donnent_le_meme_resultat():
+    """Un navire « mobile » dont la position ne change pas est vu exactement comme un navire fixe."""
+    pos = np.concatenate([_satellite_au_zenith_de(0.0, lon) for lon in (0.0, 4.0, 40.0)], axis=1)   # 3 instants
+    lat, lon = np.array([1.0, -2.0]), np.array([3.0, 6.0])
+    fixes = matrice_visibilite(pos, lat, lon, 10, 50)
+    mobiles = matrice_visibilite(pos, np.tile(lat[:, None], 3), np.tile(lon[:, None], 3), 10, 50)
+    assert np.array_equal(fixes, mobiles)

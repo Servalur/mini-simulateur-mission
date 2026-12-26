@@ -4,6 +4,9 @@ Deux contraintes géométriques, vérifiées à chaque pas de temps :
 1. élévation du satellite vue depuis le navire supérieure au masque ;
 2. (optionnel) navire dans le champ de l'antenne, c'est-à-dire angle entre
    le nadir du satellite et la direction du navire inférieur au demi-angle du champ.
+
+Les navires peuvent être immobiles ou en mouvement, et des imprévus (pannes, passages ratés)
+peuvent s'ajouter à la géométrie : voir navires.py et imprevus.py.
 """
 
 from __future__ import annotations
@@ -11,6 +14,8 @@ from __future__ import annotations
 import numpy as np
 
 from . import constantes as cst
+from .imprevus import Imprevus
+from .orbitographie import PositionsTerrestres
 
 
 def geodetique_vers_ecef(lat_deg: np.ndarray, lon_deg: np.ndarray, h_m: float = 0.0) -> np.ndarray:
@@ -141,52 +146,134 @@ def verticale_locale(lat_deg: np.ndarray, lon_deg: np.ndarray) -> np.ndarray:
     return np.column_stack((np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat)))
 
 
+# Marge du préfiltre (degrés d'arc) : couvre l'aplatissement de la Terre, que les formules de
+# rayon ci-dessus ignorent (écart inférieur à 0,5°). Trop grande, elle ne coûte que du temps.
+MARGE_PREFILTRE_DEG = 2.0
+
+
+def emprise_navires(lat_deg: np.ndarray, lon_deg: np.ndarray) -> tuple[np.ndarray, float] | None:
+    """Centre et rayon d'un cercle qui contient tous les navires, à tous les instants.
+
+    Retourne
+    --------
+    (centre, rayon_deg) : vecteur unitaire (3,) et rayon en degrés d'arc. None si les navires
+    sont trop dispersés pour que le préfiltre serve à quelque chose (plus d'un quart de tour).
+    """
+    lat_min, lat_max = float(np.min(lat_deg)), float(np.max(lat_deg))
+    lon_min, lon_max = float(np.min(lon_deg)), float(np.max(lon_deg))
+    if lon_max - lon_min > 90.0 or lat_max - lat_min > 90.0:
+        return None
+    centre = verticale_locale(np.array([(lat_min + lat_max) / 2]), np.array([(lon_min + lon_max) / 2]))[0]
+    # Points les plus éloignés du centre : les coins du rectangle, ou le milieu de ses côtés
+    lats = np.array([lat_min, lat_max, (lat_min + lat_max) / 2])
+    grille_lat, grille_lon = np.meshgrid(lats, np.array([lon_min, lon_max]))
+    coins = verticale_locale(grille_lat.ravel(), grille_lon.ravel())
+    return centre, float(np.degrees(np.arccos(np.clip(coins @ centre, -1.0, 1.0)).max()))
+
+
+def instants_utiles(positions: PositionsTerrestres, indice: int, emprise: tuple[np.ndarray, float],
+                    masque_elevation_deg: float, demi_angle_champ_deg: float | None) -> np.ndarray:
+    """Indices des instants où un satellite est assez proche des navires pour en voir un.
+
+    Un satellite en orbite basse n'est au-dessus d'une zone donnée que quelques pour cent du
+    temps. Écarter d'abord les autres instants rend le calcul environ dix fois plus rapide,
+    sans rien changer au résultat : le critère est volontairement trop large.
+
+    Paramètres
+    ----------
+    positions, indice : positions de la constellation, et numéro du satellite étudié
+    emprise : centre et rayon du cercle qui contient les navires (voir emprise_navires)
+    masque_elevation_deg, demi_angle_champ_deg : limites de visibilité du capteur
+    """
+    centre, rayon_navires_deg = emprise
+    projection, distance = positions.proximite(indice, centre)
+    # Rayon vu au sol, calculé avec l'altitude la plus haute : c'est le plus grand possible
+    altitude_m = float(distance.max()) - cst.RAYON_EQUATORIAL_M
+    rayon_vu_deg = rayon_empreinte_deg(altitude_m, masque_elevation_deg, None)
+    if demi_angle_champ_deg is not None:
+        # Rayon polaire (le plus petit) : la Terre y est plus loin du satellite, le champ plus large
+        rapport = float(distance.max()) / (cst.RAYON_EQUATORIAL_M * (1 - cst.APLATISSEMENT))
+        sinus = rapport * np.sin(np.radians(demi_angle_champ_deg))
+        if sinus < 1.0:
+            rayon_vu_deg = min(rayon_vu_deg, float(np.degrees(np.arcsin(sinus))) - demi_angle_champ_deg)
+    limite_deg = min(180.0, rayon_vu_deg + rayon_navires_deg + MARGE_PREFILTRE_DEG)
+    return np.flatnonzero(projection >= np.cos(np.radians(limite_deg)) * distance)
+
+
 def matrice_visibilite(
-    positions_sat_ecef: np.ndarray,
+    positions_sat_ecef: np.ndarray | PositionsTerrestres,
     lat_deg: np.ndarray,
     lon_deg: np.ndarray,
     masque_elevation_deg: float,
     demi_angle_champ_deg: float | None = None,
+    imprevus: Imprevus | None = None,
 ) -> np.ndarray:
     """Calcule la visibilité de chaque navire par au moins un satellite.
 
     Paramètres
     ----------
-    positions_sat_ecef : positions des satellites en ECEF, tableau (S, T, 3) en mètres
-    lat_deg, lon_deg : positions des navires, tableaux (N,)
+    positions_sat_ecef : positions des satellites en ECEF : tableau (S, T, 3) en mètres, ou
+        PositionsTerrestres (calcul à la demande, bien plus rapide)
+    lat_deg, lon_deg : positions des navires (degrés) ; tableaux (N,) pour des navires
+        immobiles, ou (N, T) pour des navires en mouvement
     masque_elevation_deg : élévation minimale exigée
     demi_angle_champ_deg : demi-angle du champ de l'antenne (None = non limitant)
+    imprevus : pannes et passages ratés à appliquer (None = tout fonctionne)
 
     Retourne
     --------
-    Tableau booléen (N, T) : True si au moins un satellite voit le navire à cet instant.
+    Tableau booléen (N, T) : True si au moins un satellite voit (et repère) le navire.
 
     Remarque d'implémentation
     -------------------------
     Au lieu de construire les vecteurs satellite → navire (tableau S×T×N×3, très lourd),
-    on développe les produits scalaires : tout se ramène à des produits matriciels (T, N).
+    on développe les produits scalaires : tout se ramène à des produits matriciels, et
+    seulement aux instants où le satellite est assez proche (voir instants_utiles).
     """
-    points = geodetique_vers_ecef(lat_deg, lon_deg)          # positions des navires (N, 3)
-    verticales = verticale_locale(lat_deg, lon_deg)           # verticales locales (N, 3)
-
+    positions = positions_sat_ecef
+    if isinstance(positions, np.ndarray):
+        positions = PositionsTerrestres.depuis_tableau(positions)
+    mobiles = lat_deg.ndim == 2
+    nombre_navires, nombre_instants = lat_deg.shape[0], positions.nombre_instants
     sin_masque = np.sin(np.radians(masque_elevation_deg))
     cos_champ = None if demi_angle_champ_deg is None else np.cos(np.radians(demi_angle_champ_deg))
+    emprise = emprise_navires(lat_deg, lon_deg)
 
-    point_scal_verticale = np.einsum("ij,ij->i", points, verticales)  # r_navire · verticale (N,)
-    norme2_points = np.einsum("ij,ij->i", points, points)             # |r_navire|² (N,)
+    if not mobiles:   # navires immobiles : géométrie calculée une seule fois
+        points = geodetique_vers_ecef(lat_deg, lon_deg)                   # positions des navires (N, 3)
+        verticales = verticale_locale(lat_deg, lon_deg)                   # verticales locales (N, 3)
+        point_scal_verticale = np.einsum("ij,ij->i", points, verticales)  # r_navire · verticale (N,)
+        norme2_points = np.einsum("ij,ij->i", points, points)             # |r_navire|² (N,)
 
-    visible = np.zeros((points.shape[0], positions_sat_ecef.shape[1]), dtype=bool)
+    visible = np.zeros((nombre_navires, nombre_instants), dtype=bool)
 
-    for pos in positions_sat_ecef:                        # boucle sur les satellites : pos (T, 3)
-        sat_scal_verticale = pos @ verticales.T           # r_sat · verticale (T, N)
-        sat_scal_point = pos @ points.T                   # r_sat · r_navire (T, N)
-        norme2_sat = np.einsum("ij,ij->i", pos, pos)      # |r_sat|² (T,)
+    for indice in range(positions.nombre_satellites):     # boucle sur les satellites
+        if imprevus is not None and imprevus.en_panne[indice]:
+            continue                                      # satellite hors service : il ne voit rien
+        instants = (np.arange(nombre_instants) if emprise is None else
+                    instants_utiles(positions, indice, emprise, masque_elevation_deg, demi_angle_champ_deg))
+        if instants.size == 0:
+            continue
+        pos = positions.positions(indice, instants)       # K instants utiles : pos (K, 3)
+
+        if mobiles:   # la géométrie des navires change à chaque instant : tableaux (K, N, 3)
+            lat_k, lon_k = lat_deg[:, instants].T, lon_deg[:, instants].T
+            points = geodetique_vers_ecef(lat_k.ravel(), lon_k.ravel()).reshape(*lat_k.shape, 3)
+            verticales = verticale_locale(lat_k.ravel(), lon_k.ravel()).reshape(*lat_k.shape, 3)
+            point_scal_verticale = np.einsum("kni,kni->kn", points, verticales)
+            norme2_points = np.einsum("kni,kni->kn", points, points)
+            sat_scal_verticale = np.einsum("ki,kni->kn", pos, verticales)
+            sat_scal_point = np.einsum("ki,kni->kn", pos, points)
+        else:
+            sat_scal_verticale = pos @ verticales.T       # r_sat · verticale (K, N)
+            sat_scal_point = pos @ points.T               # r_sat · r_navire (K, N)
+        norme2_sat = np.einsum("ij,ij->i", pos, pos)      # |r_sat|² (K,)
 
         # Distance navire-satellite : |r_sat − r_navire|² = |r_sat|² + |r_navire|² − 2 r_sat·r_navire
-        distance = np.sqrt(norme2_sat[:, None] + norme2_points[None, :] - 2 * sat_scal_point)
+        distance = np.sqrt(norme2_sat[:, None] + norme2_points - 2 * sat_scal_point)
 
         # Sinus de l'élévation : composante verticale de la ligne de visée, rapportée à sa longueur
-        sin_elevation = (sat_scal_verticale - point_scal_verticale[None, :]) / distance
+        sin_elevation = (sat_scal_verticale - point_scal_verticale) / distance
         vu = sin_elevation >= sin_masque
 
         if cos_champ is not None:
@@ -194,6 +281,9 @@ def matrice_visibilite(
             cos_nadir = (norme2_sat[:, None] - sat_scal_point) / (np.sqrt(norme2_sat)[:, None] * distance)
             vu &= cos_nadir >= cos_champ
 
-        visible |= vu.T                                    # « au moins un satellite »
+        if imprevus is not None:
+            vu = imprevus.retirer_passages_rates(vu, instants)
+
+        visible[:, instants] |= vu.T                      # « au moins un satellite »
 
     return visible

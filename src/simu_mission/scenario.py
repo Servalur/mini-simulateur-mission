@@ -5,6 +5,7 @@ Contenu en version 0.1 :
 - un nombre de navires, placés au hasard dans la zone à chaque tirage ;
 - une fenêtre de simulation dont la date de début est tirée au hasard ;
 - le délai utile du cas d'usage ;
+- deux options, désactivées par défaut : navires en mouvement, imprévus (pannes, passages ratés) ;
 - les paramètres de la boucle Monte Carlo (nombre de tirages, pas de temps, graine).
 """
 
@@ -38,6 +39,11 @@ class Scenario:
     pas_s : pas de temps de la simulation (s)
     graine : graine aléatoire maîtresse, garante de la reproductibilité
     hypotheses : identifiants des hypothèses du registre utilisées par ce scénario
+    navires_mobiles : les navires se déplacent-ils ? (voir navires.py)
+    vitesse_min_noeuds, vitesse_max_noeuds : bornes de leur vitesse (nœuds)
+    imprevus : pannes de satellites et passages ratés sont-ils simulés ? (voir imprevus.py)
+    probabilite_panne_satellite : probabilité qu'un satellite soit en panne pendant un tirage
+    probabilite_detection_passage : probabilité de repérer un navire à chaque passage
     """
 
     nom: str
@@ -54,6 +60,12 @@ class Scenario:
     pas_s: float
     graine: int
     hypotheses: list[str] = field(default_factory=list)
+    navires_mobiles: bool = False
+    vitesse_min_noeuds: float = 2.0
+    vitesse_max_noeuds: float = 12.0
+    imprevus: bool = False
+    probabilite_panne_satellite: float = 0.0
+    probabilite_detection_passage: float = 1.0
 
     def instants_s(self) -> np.ndarray:
         """Instants de calcul (s depuis le début de la fenêtre), bornes incluses."""
@@ -92,6 +104,11 @@ def charger_scenario(chemin: str | Path) -> Scenario:
     if debut_max < debut_min:
         raise ValueError("L'intervalle de dates de début est inversé.")
 
+    # Options facultatives : un fichier qui ne les décrit pas garde les valeurs par défaut (tout désactivé)
+    mouvement = d["navires"].get("mouvement", {})
+    vitesse_min, vitesse_max = map(float, mouvement.get("vitesse_noeuds", [2.0, 12.0]))
+    imprevus = d.get("imprevus", {})
+
     scenario = Scenario(
         nom=str(d["nom"]),
         version=str(d.get("version", "")),
@@ -107,6 +124,12 @@ def charger_scenario(chemin: str | Path) -> Scenario:
         pas_s=float(d["simulation"]["pas_s"]),
         graine=int(d["simulation"]["graine"]),
         hypotheses=list(d.get("hypotheses", [])),
+        navires_mobiles=bool(mouvement.get("actif", False)),
+        vitesse_min_noeuds=vitesse_min,
+        vitesse_max_noeuds=vitesse_max,
+        imprevus=bool(imprevus.get("actif", False)),
+        probabilite_panne_satellite=float(imprevus.get("probabilite_panne_satellite", 0.0)),
+        probabilite_detection_passage=float(imprevus.get("probabilite_detection_passage", 1.0)),
     )
     verifier_parametres_simulation(scenario)
     return scenario
@@ -118,7 +141,8 @@ def verifier_parametres_simulation(scenario: Scenario) -> None:
     Contrôles :
     - le délai utile est strictement positif et plus court que la fenêtre simulée ;
     - le pas de temps est strictement positif ;
-    - au moins deux tirages (le bootstrap en a besoin pour estimer une incertitude).
+    - au moins deux tirages (le bootstrap en a besoin pour estimer une incertitude) ;
+    - les vitesses sont positives et ordonnées, les probabilités comprises entre 0 et 1.
     """
     if not 0 < scenario.delai_acces_h < scenario.duree_h:
         raise ValueError("Le délai d'accès doit être positif et plus court que la fenêtre simulée.")
@@ -126,6 +150,11 @@ def verifier_parametres_simulation(scenario: Scenario) -> None:
         raise ValueError("Le pas de temps doit être strictement positif.")
     if scenario.n_tirages < 2:
         raise ValueError("Il faut au moins deux tirages Monte Carlo.")
+    if not 0 < scenario.vitesse_min_noeuds <= scenario.vitesse_max_noeuds:
+        raise ValueError("Les vitesses des navires doivent vérifier 0 < min <= max.")
+    for probabilite in (scenario.probabilite_panne_satellite, scenario.probabilite_detection_passage):
+        if not 0.0 <= probabilite <= 1.0:
+            raise ValueError("Une probabilité doit être comprise entre 0 et 1.")
 
 
 def adapter_scenario(
@@ -133,11 +162,13 @@ def adapter_scenario(
     n_tirages: int | None = None,
     graine: int | None = None,
     delai_acces_h: float | None = None,
+    navires_mobiles: bool | None = None,
+    imprevus: bool | None = None,
 ) -> Scenario:
     """Copie du scénario avec certains paramètres remplacés (None = valeur du fichier gardée).
 
-    Utilisée par la ligne de commande (--tirages, --graine) et par l'interface web
-    (curseurs « tirages » et « délai utile ») : les mêmes contrôles s'appliquent partout.
+    Utilisée par la ligne de commande (--tirages, --graine, --navires-mobiles, --imprevus) et
+    par l'interface web (curseurs et cases à cocher) : les mêmes contrôles s'appliquent partout.
 
     Paramètres
     ----------
@@ -145,6 +176,8 @@ def adapter_scenario(
     n_tirages : nombre de tirages Monte Carlo
     graine : graine aléatoire maîtresse
     delai_acces_h : délai utile du cas d'usage (h)
+    navires_mobiles : fait bouger les navires pendant la fenêtre simulée
+    imprevus : simule les pannes de satellites et les passages ratés
 
     Retourne
     --------
@@ -152,7 +185,10 @@ def adapter_scenario(
     """
     remplacements = {
         nom: valeur
-        for nom, valeur in {"n_tirages": n_tirages, "graine": graine, "delai_acces_h": delai_acces_h}.items()
+        for nom, valeur in {
+            "n_tirages": n_tirages, "graine": graine, "delai_acces_h": delai_acces_h,
+            "navires_mobiles": navires_mobiles, "imprevus": imprevus,
+        }.items()
         if valeur is not None
     }
     nouveau = replace(scenario, **remplacements)
