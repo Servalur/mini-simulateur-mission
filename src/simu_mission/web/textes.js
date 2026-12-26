@@ -22,15 +22,15 @@ const LEXIQUE = {
   },
   repartition: {
     titre: "Étoile ou delta",
-    texte: "Deux façons classiques de répartir les orbites autour de la Terre : sur un demi-tour (étoile) ou sur un tour complet (delta). L'onglet Comprendre les montre côte à côte.",
+    texte: "Deux façons classiques d'orienter les orbites les unes par rapport aux autres. On les fait pivoter autour de la Terre, sur un demi-tour (étoile) ou sur un tour complet (delta). Les satellites, eux, font toujours le tour complet de la Terre. L'onglet Comprendre montre la différence.",
   },
   etoile: {
     titre: "Walker étoile",
-    texte: "Les orbites sont réparties sur un demi-tour (180°). Vues du pôle, elles se croisent comme les branches d'une étoile, et chacune passe à ses propres heures.",
+    texte: "D'une orbite à la suivante, on pivote autour de la Terre, sur un demi-tour en tout (180°). Vues du pôle, les orbites se croisent comme les branches d'une étoile, et chacune passe à ses propres heures.",
   },
   delta: {
     titre: "Walker delta",
-    texte: "Les orbites sont réparties sur un tour complet (360°). Avec trois orbites inclinées, elles dessinent un triangle vu du pôle, d'où le nom de la lettre grecque delta.",
+    texte: "D'une orbite à la suivante, on pivote autour de la Terre, sur un tour complet (360°). Avec trois orbites inclinées, elles dessinent un triangle vu du pôle, d'où le nom de la lettre grecque delta.",
   },
   altitude: {
     titre: "Altitude",

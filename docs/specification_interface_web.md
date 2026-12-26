@@ -100,8 +100,9 @@ français, comme le Python.
 ### Autres onglets
 
 - **Comprendre** : pourquoi plusieurs satellites, Walker étoile et Walker delta côte à côte
-  (orbites vues du pôle et heures de passage, pour 2 à 6 orbites), principe du Monte Carlo,
-  vocabulaire.
+  (orbites vues du pôle, numérotées, avec une flèche d'un demi-tour ou d'un tour complet, et
+  heures de passage, pour 2 à 6 orbites), principe du Monte Carlo, vocabulaire. Préciser que la
+  rotation porte sur l'orientation des orbites : chaque satellite fait toujours un tour complet.
 - **Monte Carlo** : pour chaque objectif, « meilleur » ou « moins bon » que la limite, répartition
   des semaines et convergence, sur fond vert et rouge de part et d'autre de la limite.
 - **Comparaison** : coût et plus long trou des constellations ; la moins chère qui suffit est

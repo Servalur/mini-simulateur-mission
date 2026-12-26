@@ -341,7 +341,10 @@ fieldset .intitule { margin-bottom: 0.35rem; }
 .schemas { display: grid; grid-template-columns: 3fr 2fr; gap: 0.75rem; align-items: center; width: 100%; margin-top: auto; }
 .schemas svg { display: block; width: 100%; }
 .schemas figcaption { font-size: var(--taille-petite); color: var(--encre-douce); text-align: center; }
-.globe-orbite { fill: none; stroke-width: 2.5; }
+.globe-orbite { fill: none; stroke-width: 3; }
+.globe-rotation { fill: none; stroke: var(--encre-douce); stroke-width: 2.5; }
+.globe-pointe { fill: var(--encre-douce); }
+.globe-numero text { font-family: var(--police); font-size: 20px; font-weight: 700; fill: #fff; }
 .cadran { fill: var(--surface); stroke: var(--encre-douce); stroke-width: 1.5; }
 .cadran-trou.conforme { fill: #9bd3b2; }
 .cadran-trou.non-conforme { fill: #eeb0a7; }

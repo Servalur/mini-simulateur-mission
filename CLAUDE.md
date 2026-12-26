@@ -111,7 +111,7 @@ python scripts/exporter_vitrine.py --tirages 10   # vitrine statique, essai rapi
   vitesse vient du préfiltre de `visibilite.py`, qui écarte les instants où aucun satellite
   n'est proche de la zone sans changer le résultat (testé).
 - L'export complet de la vitrine (176 constellations, 4 conditions, 200 tirages) prend environ
-  20 min sur 8 cœurs et pèse 111 Mo ; compter davantage sur les machines de GitHub. Ajouter une
+  20 min sur 8 cœurs et pèse 111 Mo ; la publication sur GitHub prend environ 26 min. Ajouter une
   valeur à `GRILLE` allonge d'autant la publication et alourdit le site.
 
 ## Interface : règles d'écriture

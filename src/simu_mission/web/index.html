@@ -229,6 +229,7 @@
 
       <h2>Étoile ou delta : comment répartir les orbites</h2>
       <p class="chapeau">Chaque orbite passe au-dessus d'un navire deux fois par jour, à douze heures d'écart. Toute la question est de choisir des orbites qui passent à des heures différentes.</p>
+      <p class="chapeau">Étoile ou delta, chaque satellite fait toujours le tour complet de la Terre. Ce qui change, c'est l'orientation des orbites. Imaginez la Terre vue du pôle comme une pizza : chaque orbite est un coup de couteau qui la traverse de part en part, et on fait pivoter le couteau entre deux coups.</p>
       <div class="champ curseur curseur-schema">
         <div class="intitule"><label for="orbites-schema">Nombre d'orbites</label> <output id="val-orbites-schema" for="orbites-schema">4</output></div>
         <input type="range" id="orbites-schema" min="2" max="6" step="1" value="4">
@@ -236,9 +237,9 @@
       <div class="deux-motifs">
         <article class="panneau">
           <h3>Walker étoile</h3>
-          <p>Les orbites sont réparties sur <strong>un demi-tour</strong> (180°). Vues du pôle, elles se croisent comme les branches d'une étoile. Chacune a ses propres heures de passage.</p>
+          <p>Les coups de couteau sont répartis sur <strong>un demi-tour</strong> (180°). Cela suffit, car chaque coupe traverse déjà les deux côtés. Toutes les coupes sont différentes, comme les branches d'une étoile : chaque orbite a ses propres heures de passage.</p>
           <div class="schemas">
-            <figure><svg id="globe-etoile" role="img" aria-label="La Terre vue du pôle Nord : les orbites se croisent en branches régulières"></svg><figcaption>Vu du pôle Nord</figcaption></figure>
+            <figure><svg id="globe-etoile" role="img" aria-label="La Terre vue du pôle Nord : les orbites, numérotées sur un demi-tour, se croisent en branches toutes différentes"></svg><figcaption>Vu du pôle Nord. La flèche fait un demi-tour.</figcaption></figure>
             <figure><svg id="cadran-etoile" role="img" aria-label="Cadran de 24 heures : heures de passage de l'étoile"></svg><figcaption>Heures de passage</figcaption></figure>
           </div>
           <p class="bilan-schema" id="bilan-etoile"></p>
@@ -246,9 +247,9 @@
         </article>
         <article class="panneau">
           <h3>Walker delta</h3>
-          <p>Les orbites sont réparties sur <strong>un tour complet</strong> (360°). Avec un nombre pair d'orbites, elles vont par paires opposées, qui passent aux mêmes heures.</p>
+          <p>Les coups de couteau sont répartis sur <strong>un tour complet</strong> (360°). Avec un nombre pair d'orbites, la seconde moitié des coupes retombe sur la première : ces orbites vont par deux et passent aux mêmes heures.</p>
           <div class="schemas">
-            <figure><svg id="globe-delta" role="img" aria-label="La Terre vue du pôle Nord : avec un nombre pair d'orbites, elles se superposent deux à deux"></svg><figcaption>Vu du pôle Nord</figcaption></figure>
+            <figure><svg id="globe-delta" role="img" aria-label="La Terre vue du pôle Nord : les orbites sont numérotées sur un tour complet ; avec un nombre pair d'orbites, elles se superposent deux à deux"></svg><figcaption>Vu du pôle Nord. La flèche fait un tour complet.</figcaption></figure>
             <figure><svg id="cadran-delta" role="img" aria-label="Cadran de 24 heures : heures de passage du delta"></svg><figcaption>Heures de passage</figcaption></figure>
           </div>
           <p class="bilan-schema" id="bilan-delta"></p>

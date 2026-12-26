@@ -15,7 +15,12 @@ const SATELLITES_SCHEMA = 3;          // satellites dessinés sur chaque orbite
 const TOUR_SCHEMA_S = 14;             // durée d'un tour à l'écran (s)
 // Point de vue : au-dessus du pôle Nord, là où toutes les orbites se croisent. C'est de là que
 // l'on voit le mieux la différence : branches régulières (étoile) ou branches doublées (delta).
-const VUE = { longitude: -30, latitude: 90 };
+// La longitude choisie place l'orbite n° 1 en haut du dessin, comme 0 h en haut du cadran.
+const VUE = { longitude: 180, latitude: 90 };
+
+// Repères autour du globe, en centièmes de rayon terrestre (le globe dessiné a un rayon de 100)
+const RAYON_NUMERO = 152;             // distance du centre aux numéros des orbites
+const RAYON_ROTATION = 176;           // distance du centre à la flèche qui montre la rotation
 
 // Nombre de satellites par orbite et altitude des résultats cités sous les schémas
 const REFERENCE_SCHEMA = { satellites_par_plan: 3, altitude_km: 520 };
@@ -46,12 +51,44 @@ function projeterSchema(angle, position) {
   return { x, y, cache: profondeur < 0 && Math.hypot(x, y) < 1 };
 }
 
-/** Dessine un globe et ses orbites. Les satellites sont placés ensuite par animerSchemas. */
+/**
+ * Point placé autour du globe, vu du pôle, dans la direction d'une orbite.
+ * @param {number} angle - orientation autour de la Terre (degrés)
+ * @param {number} rayon - distance au centre du dessin
+ * @returns {[number, number]} coordonnées x et y sur le dessin
+ */
+function autourDuGlobe(angle, rayon) {
+  const a = (angle - VUE.longitude) * RAD;
+  return [Math.sin(a) * rayon, Math.cos(a) * rayon];
+}
+
+/**
+ * Montre comment les orbites sont orientées : un numéro au départ de chacune (là où ses
+ * satellites franchissent l'équateur vers le nord), et une flèche qui balaie l'étalement.
+ * C'est cette rotation qui vaut un demi-tour ou un tour complet, pas le trajet des satellites.
+ */
+function dessinerRotation(svg, nombre, etalement) {
+  // Un tour complet s'arrête un peu avant son départ, sinon la pointe toucherait le début
+  const fin = etalement === 360 ? 346 : etalement;
+  const arc = d3.range(0, fin + 1, 2).map((angle) => autourDuGlobe(angle, RAYON_ROTATION));
+  svg.append("path").attr("class", "globe-rotation").attr("d", d3.line()(arc));
+  // Pointe de la flèche : un triangle posé au bout de l'arc, dans le sens de la rotation
+  svg.append("path").attr("class", "globe-pointe").attr("d", `M${[
+    autourDuGlobe(fin + 5, RAYON_ROTATION), autourDuGlobe(fin - 1, RAYON_ROTATION - 8), autourDuGlobe(fin - 1, RAYON_ROTATION + 8),
+  ].join("L")}Z`);
+
+  const numeros = svg.append("g").selectAll("g").data(anglesOrbites(nombre, etalement)).join("g")
+    .attr("class", "globe-numero").attr("transform", (angle) => `translate(${autourDuGlobe(angle, RAYON_NUMERO)})`);
+  numeros.append("circle").attr("r", 14).attr("fill", (_, plan) => couleurPlan(plan, nombre));
+  numeros.append("text").attr("text-anchor", "middle").attr("dy", "0.35em").text((_, plan) => plan + 1);
+}
+
+/** Dessine un globe, ses orbites et leur orientation. Les satellites sont placés ensuite par animerSchemas. */
 function dessinerGlobe(id, nombre, etalement) {
   const svg = d3.select(id);
   svg.selectAll("*").remove();
   const rayon = 100;
-  svg.attr("viewBox", "-140 -140 280 280");
+  svg.attr("viewBox", "-190 -190 380 380");
 
   const projection = d3.geoOrthographic().scale(rayon).translate([0, 0]).rotate([-VUE.longitude, -VUE.latitude]);
   const chemin = d3.geoPath(projection);
@@ -63,12 +100,13 @@ function dessinerGlobe(id, nombre, etalement) {
     const points = d3.range(0, 361, 3).map((position) => projeterSchema(angle, position));
     svg.append("path").attr("class", "globe-orbite").attr("stroke", couleurPlan(plan, nombre)).attr("d", ligne(points));
   });
+  dessinerRotation(svg, nombre, etalement);
   const satellites = anglesOrbites(nombre, etalement).flatMap((angle, plan) =>
     d3.range(SATELLITES_SCHEMA).map((k) => ({
       angle, plan, depart: (360 * k) / SATELLITES_SCHEMA + (360 * plan) / (SATELLITES_SCHEMA * nombre),
     })));
   svg.append("g").attr("class", "globe-satellites").selectAll("circle").data(satellites).join("circle")
-    .attr("r", 5).attr("class", "satellite").attr("fill", (s) => couleurPlan(s.plan, nombre));
+    .attr("r", 7).attr("class", "satellite").attr("fill", (s) => couleurPlan(s.plan, nombre));
 }
 
 /** Place les satellites des deux globes à un instant donné (secondes). */
@@ -150,10 +188,12 @@ function dessinerSchemas() {
       : `Un passage toutes les ${dureeLisible(bilans[nom].trou * 60)} environ.`;
   }
   const pair = nombre % 2 === 0;
+  // En delta, l'orbite n° k se superpose à celle qui est un demi-tour plus loin : « 1 et 3, 2 et 4 »
+  const paires = d3.range(1, nombre / 2 + 1).map((k) => `${k} et ${k + nombre / 2}`).join(", ");
   $("conclusion-schemas").textContent = pair
     ? `Avec ${nombre} orbites, l'étoile passe à ${bilans.etoile.horaires} horaires différents et le delta à ${bilans.delta.horaires} seulement : ` +
-      "ses orbites vont par paires opposées, qui passent aux mêmes heures. La moitié ne sert donc pas à combler les trous."
-    : `Avec ${nombre} orbites, un nombre impair, aucune orbite du delta n'a d'opposée : les deux répartitions passent à ${bilans.etoile.horaires} horaires et se valent. Essayez ${nombre === 5 ? 4 : nombre + 1} orbites.`;
+      `ses orbites se superposent deux à deux (${paires}) et passent aux mêmes heures. La moitié ne sert donc pas à combler les trous.`
+    : `Avec ${nombre} orbites, un nombre impair, aucune orbite du delta ne retombe sur une autre : les deux répartitions passent à ${bilans.etoile.horaires} horaires et se valent. Essayez ${nombre === 5 ? 4 : nombre + 1} orbites.`;
   placerSatellitesSchema(0);
 }
 
